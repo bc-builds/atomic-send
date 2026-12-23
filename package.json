@@ -1,7 +1,7 @@
 {
   "name": "atomic-send",
   "productName": "Atomic Send",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Pasa fotos, vídeos y archivos entre tus aparatos por la wifi, sin subirlos a internet",
   "author": "bc-builds",
   "private": true,
@@ -10,7 +10,7 @@
     "build": "node montar.mjs",
     "start": "node montar.mjs && electron .",
     "tipos": "tsc --noEmit",
-    "test": "node montar.mjs && node --test --test-concurrency=1 test/centro.test.mjs test/recorrido.test.mjs",
+    "test": "node montar.mjs && node --test --test-concurrency=1 test/centro.test.mjs test/recorrido.test.mjs test/app.test.mjs",
     "dist": "node montar.mjs && electron-builder --win --x64 --publish never"
   },
   "build": {

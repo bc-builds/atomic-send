@@ -21,6 +21,11 @@
     <p class="intro"><span class="banda" id="intro"></span></p>
 
     <form id="entrar" hidden>
+      <button type="button" class="lleno" id="escanear" hidden>Escanear el QR del ordenador</button>
+      <div id="aMano" hidden>
+        <label for="direccionPc"><span class="banda">O escribe la dirección</span></label>
+        <input id="direccionPc" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="192.168.1.5:8770">
+      </div>
       <label for="codigo"><span class="banda">El código que sale en el ordenador</span></label>
       <div class="fila">
         <input id="codigo" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="11" placeholder="XXXX-XXXX" required>
@@ -33,8 +38,8 @@
       <div class="panel">
         <div id="qr" role="img" aria-label="Código QR para conectar un aparato"></div>
         <div>
-          <h2>Escanéalo con la cámara</h2>
-          <p class="pequeno">O abre esto en el navegador de otro ordenador, móvil o tele:</p>
+          <h2>Escanéalo con el móvil</h2>
+          <p class="pequeno">Con la cámara o con la app de Android. O abre esto en el navegador de otro ordenador, móvil o tele:</p>
           <p class="dato" id="direccion"></p>
           <p class="pequeno">Código</p>
           <p class="dato" id="codigoPc"></p>
@@ -49,6 +54,11 @@
     </details>
 
     <div id="dentro" hidden>
+      <div id="pendientes" class="panel" hidden>
+        <h2></h2>
+        <p class="pequeno"></p>
+        <div class="grupo"><button type="button" class="inversa" id="mandarPendientes">Mandar ↑</button><button type="button" id="descartar">Descartar</button></div>
+      </div>
       <fieldset>
         <legend><span class="banda">Mandar a</span></legend>
         <div id="aparatos" class="opciones"></div>
@@ -63,6 +73,11 @@
       <summary></summary>
       <form class="fila"><input id="nombre" type="text" maxlength="24" aria-label="Nombre de este aparato" autocomplete="off" required><button class="lleno">Guardar</button></form>
     </details>
+    <div class="pie" id="ajustesApp" hidden>
+      <label class="marca"><input type="checkbox" id="solo"><span>Guardar solo lo que me manden</span></label>
+      <p><span class="banda">Fotos y vídeos van a la galería. Lo demás, a Descargas/Atomic Send.</span></p>
+      <button type="button" class="accion" id="salir">Cambiar de ordenador</button>
+    </div>
   </div>
   <div id="barra" hidden>
     <a class="boton lleno" id="todo" download hidden></a>

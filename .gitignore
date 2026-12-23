@@ -1,3 +1,9 @@
 node_modules/
 dist/
 salida/
+.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/firma.properties
+*.jks

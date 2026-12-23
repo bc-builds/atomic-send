@@ -26,8 +26,11 @@ function modelo(): string {
     : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux' : 'Aparato';
 }
 
+/** Lo que tienen en común el navegador y la app de Android */
+export interface Cliente { quitar(id: string): Promise<void>; llamarse(nombre: string): Promise<void>; foto(id: string): string }
+
 /** El cliente web: lo usa cualquier aparato que abra la dirección del ordenador */
-export class Web {
+export class Web implements Cliente {
   private ficha = leer('ficha') || hex();
   private canal: EventSource | null = null;
   constructor(private alCambiar: (v: Vista) => void, private alConectar: (si: boolean) => void, private alSalir: (motivo: string) => void) {
@@ -64,15 +67,42 @@ export class Web {
     }
   }
   async llamarse(nombre: string) { guardar('nombre', nombre); await this.pedir(this.url('nombre', '&nombre=' + encodeURIComponent(nombre))); }
-  async quitar(id: string) { await this.pedir(this.url('quitar/' + id)); }
+  foto(id: string) { return this.url('archivo/' + id, '&ver'); }
+  private cancelado = false;
+  async quitar(id: string, subiendo = false) { this.cancelado = subiendo; await this.pedir(this.url('quitar/' + id)); }
   subir(f: File, para: string[]): Promise<void> {
+    this.cancelado = false;
     return new Promise((ok, mal) => {
       const x = new XMLHttpRequest();
       x.open('POST', this.url('subir', `&nombre=${encodeURIComponent(f.name)}&para=${para.join(',')}`));
       x.onload = () => { let m = ''; try { m = JSON.parse(x.responseText).error ?? ''; } catch { /* sin cuerpo */ } x.status === 200 ? ok() : mal(Error(`${f.name}: ${m || 'no ha pasado.'}`)); };
-      x.onerror = () => mal(Error(`${f.name}: se ha cortado. Vuelve a mandarlo.`));
+      x.onerror = () => this.cancelado ? ok() : mal(Error(`${f.name}: se ha cortado. Vuelve a mandarlo.`));
       x.send(f);
     });
   }
+}
+
+// ---- la app de Android: responde Kotlin (MainActivity.kt) y quien habla con el ordenador es Enlace.kt ----
+export interface Pendiente { nombre: string; bytes: number }
+export interface EstadoApp { host: string; dentro: boolean; conectado: boolean; solo: boolean; nombre: string; vista: Vista | null; guardados: string[]; pendientes: Pendiente[] }
+interface Kotlin { pedir(n: number, que: string, datos: string): void }
+declare global { interface Window { Nativo?: Kotlin; responder?: unknown; recibir?: unknown } }
+export class App implements Cliente {
+  private esperan = new Map<number, { ok: (x: never) => void; mal: (e: Error) => void }>();
+  private turno = 0;
+  constructor(private k: Kotlin, recibir: (que: string, datos: any) => void) {
+    window.recibir = recibir;
+    window.responder = (n: number, r: { datos?: never; error?: string }) => {
+      const p = this.esperan.get(n);
+      this.esperan.delete(n);
+      if (r.error) p?.mal(Error(r.error)); else p?.ok(r.datos as never);
+    };
+  }
+  pedir<T = void>(que: string, datos: object = {}): Promise<T> {
+    return new Promise((ok, mal) => { this.esperan.set(++this.turno, { ok: ok as never, mal }); this.k.pedir(this.turno, que, JSON.stringify(datos)); });
+  }
+  quitar(id: string) { return this.pedir('quitar', { id }); }
+  llamarse(nombre: string) { return this.pedir('llamarse', { nombre }); }
+  foto(id: string) { return '/foto/' + id; }
 }
 export const guardado = { leer, guardar };

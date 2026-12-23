@@ -12,6 +12,12 @@ details.pie .fila { margin-top: 12px; }
 summary { width: fit-content; cursor: pointer; background: var(--n); padding: 3px 10px; text-decoration: underline; text-underline-offset: 4px; list-style: none; }
 summary::-webkit-details-marker { display: none; }
 #entrar .fila { margin-top: 12px; }
+#escanear { width: 100%; margin-bottom: 28px; }
+#aMano { margin-bottom: 18px; }
+#aMano input { width: 100%; min-height: 58px; padding: 0 18px; margin-top: 12px; }
+#pendientes { margin-bottom: 28px; }
+#pendientes p { margin: 6px 0 18px; overflow-wrap: anywhere; }
+#ajustesApp p { margin: 6px 0 12px; }
 #codigo { text-transform: uppercase; letter-spacing: .1em; }
 
 /* ---- conectar: el QR ocupa casillas justas de la rejilla ---- */

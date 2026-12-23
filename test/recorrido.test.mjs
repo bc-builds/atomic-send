@@ -43,9 +43,9 @@ test('entrar por el QR y a mano', async () => {
   assert.ok(!uno.url().includes(cod.slice(0, 4)), 'el código no se queda en la barra');
   dos = await movil('Pixel 7', '');
   await foto(dos, '2-movil-codigo');
-  await dos.fill('#codigo', 'MALO-MALO'); await dos.click('#entrar button');
+  await dos.fill('#codigo', 'MALO-MALO'); await dos.click('#entrar .fila button');
   await dos.getByText('Ese código no es').waitFor();
-  await dos.fill('#codigo', cod.toLowerCase()); await dos.click('#entrar button');
+  await dos.fill('#codigo', cod.toLowerCase()); await dos.click('#entrar .fila button');
   await dos.locator('#aparatos label').nth(1).waitFor();
   await pc.locator('#aparatos label').nth(1).waitFor();
   assert.deepEqual(await pc.locator('#aparatos span').allTextContents(), ['iPhone', 'Android']);

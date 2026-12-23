@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El escáner, con los dos colores de siempre -->
+<resources>
+    <color name="zxing_viewfinder_laser">#EDEDED</color>
+    <color name="zxing_possible_result_points">#EDEDED</color>
+    <color name="zxing_viewfinder_mask">#99000000</color>
+    <color name="zxing_status_text">#EDEDED</color>
+</resources>
