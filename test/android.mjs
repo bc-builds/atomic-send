@@ -16,9 +16,10 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
 const hasta = async (que, f, s = 60) => { for (let i = 0; i < s * 5; i++) { try { const r = await f(); if (r) { console.log('✓', que); return r; } } catch { /* aún no */ } await espera(200); } throw Error('No llega: ' + que); };
 const centro = new Centro({ ui: 'dist/ui', temporal: join(M, 'paso'), carpeta: () => join(M, 'llega'), nombre: 'Mi PC' }, 'ABCD2345');
 await centro.arrancar(8770);
+const iguales = (a, b, que) => assert.ok(a.equals(b), que ?? 'no son idénticos');   // deepEqual con 30 MB distintos agota la memoria
 const v = () => centro.vista(PC);
 
-adb('shell', `pm clear ${APP}`);
+adb('shell', `pm clear ${APP}; rm -rf "/sdcard/Download/Atomic Send" "/sdcard/Pictures/Atomic Send"`);   // lo que dejase otra prueba
 adb('shell', `pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
 adb('shell', `am start -W -n ${APP}/.MainActivity`);
 const [movil] = await _android.devices();
@@ -50,8 +51,8 @@ await p.getByText('Abrir', { exact: true }).nth(2).waitFor();
 await p.waitForFunction(() => document.querySelector('.trama img')?.naturalWidth === 512);
 await captura('a2-recibido');
 const saca = (de, a) => { adb('pull', de, join(M, a)); return readFileSync(join(M, a)); };
-assert.deepEqual(saca('/sdcard/Pictures/Atomic Send/logo ñ.png', 'x1'), png, 'la foto, en la galería');
-assert.deepEqual(saca('/sdcard/Download/Atomic Send/copia.bin', 'x2'), gordo);
+iguales(saca('/sdcard/Pictures/Atomic Send/logo ñ.png', 'x1'), png, 'la foto, en la galería');
+iguales(saca('/sdcard/Download/Atomic Send/copia.bin', 'x2'), gordo);
 assert.equal(saca('/sdcard/Download/Atomic Send/nota.txt', 'x3').toString(), 'Otoño\n');
 
 // sin guardar solo, espera a que se lo pidas; y si se repite el nombre no lo pisa
@@ -71,13 +72,13 @@ const ids = Object.fromEntries([...adb('shell', 'content query --uri content://m
 const compartir = (n, tipo) => { const u = 'content://media/external/file/' + ids[n]; adb('shell', `am start -W -n ${APP}/.MainActivity -a android.intent.action.SEND -d ${u} -t ${tipo} --eu android.intent.extra.STREAM ${u} --grant-read-uri-permission`); };
 compartir('galeria.png', 'image/png');
 await hasta('compartido, directo al ordenador', () => v().envios[0].nombre === 'galeria.png' && v().envios[0].subida === 'lista');
-assert.deepEqual(readFileSync(join(M, 'llega', 'galeria.png')), png);
+iguales(readFileSync(join(M, 'llega', 'galeria.png')), png);
 
 // con la app en segundo plano sigue
 compartir('video.mp4', 'video/mp4');
 adb('shell', 'input keyevent KEYCODE_HOME');
 await hasta('en segundo plano', () => v().envios[0].nombre === 'video.mp4' && v().envios[0].subida === 'lista');
-assert.deepEqual(readFileSync(join(M, 'llega', 'video.mp4')), gordo);
+iguales(readFileSync(join(M, 'llega', 'video.mp4')), gordo);
 await hasta('al rato cuelga', () => !v().aparatos[0].conectado, 60);
 assert.ok(!adb('shell', `dumpsys activity services ${APP}`).includes('isForeground=true'), 'el servicio se ha parado');
 adb('shell', `am start -W -n ${APP}/.MainActivity`);

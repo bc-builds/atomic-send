@@ -30,8 +30,8 @@ await new Promise(ok => {
 });
 assert.match(dicho, /TODO BIEN/);
 const saca = (de, a) => { adb('pull', de, join(M, a)); return readFileSync(join(M, a)); };
-assert.deepEqual(saca('/sdcard/Pictures/Atomic Send/logo ñ.png', 'x1'), png, 'la foto, en la galería');
-assert.deepEqual(saca('/sdcard/Download/Atomic Send/copia.bin', 'x2'), gordo);
+assert.ok(saca('/sdcard/Pictures/Atomic Send/logo ñ.png', 'x1').equals(png), 'la foto, en la galería');
+assert.ok(saca('/sdcard/Download/Atomic Send/copia.bin', 'x2').equals(gordo));
 for (const n of ['nota.txt', 'nota (1).txt']) assert.equal(saca('/sdcard/Download/Atomic Send/' + n, 'x3').toString(), 'Otoño\n');
 const subido = readFileSync(join(M, 'llega', 'de móvil.png'));
 assert.equal(subido.length, png.length + 2e7);
