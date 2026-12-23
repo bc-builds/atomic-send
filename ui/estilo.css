@@ -1,0 +1,69 @@
+/* Lo propio de Atomic Send. Lo demás, en base.css, igual que en Atomic Elo y Atomic Convert */
+#tirador { position: fixed; inset: 0 0 auto; height: 32px; z-index: 5; background: var(--n); -webkit-app-region: drag; }
+#tirador:not([hidden]) + main { padding-top: 64px; }
+.intro { margin: 0 0 14px; }
+.accion { min-height: 0; padding: 11px 14px; line-height: 1; margin-right: -1px; }
+#aviso { margin: 20px 0 0; }
+#aviso p { margin: 0 0 6px; }
+#aviso span { background: var(--b); color: var(--n); padding: 3px 10px; box-decoration-break: clone; -webkit-box-decoration-break: clone; overflow-wrap: anywhere; }
+.pie { margin: 28px 0 0; font-size: 12px; overflow-wrap: anywhere; }
+p.pie .accion { margin-left: 10px; }
+details.pie .fila { margin-top: 12px; }
+summary { width: fit-content; cursor: pointer; background: var(--n); padding: 3px 10px; text-decoration: underline; text-underline-offset: 4px; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+#entrar .fila { margin-top: 12px; }
+#codigo { text-transform: uppercase; letter-spacing: .1em; }
+
+/* ---- conectar: el QR ocupa casillas justas de la rejilla ---- */
+#conectar .panel { margin-top: 12px; padding: 0; display: grid; grid-template-columns: calc(var(--c) * 2.5) 1fr; }
+#conectar .panel > div:not(#qr) { padding: 20px; min-width: 0; }
+#conectar p { margin: 0; }
+#conectar h2 { margin-bottom: 12px; }
+#qr { background: var(--b); aspect-ratio: 1; padding: 36px; }   /* el margen lo necesitan las cámaras */
+#qr svg { display: block; width: 100%; height: 100%; }
+.dato { width: fit-content; margin: 4px 0 14px !important; font-size: 20px; font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; user-select: all; }
+#codigoPc { background: var(--b); color: var(--n); padding: 0 8px; letter-spacing: .06em; font-size: 32px; margin-bottom: 0 !important; }
+.extra { grid-column: 1 / -1; border-top: 1px solid var(--b); display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.extra label { font-size: 13px; margin-bottom: -8px; }
+.extra select { width: 100%; }
+
+#dentro { margin-top: 28px; }
+fieldset { border: 0; padding: 0; margin: 0 0 18px; min-width: 0; }
+legend { padding: 0; font-size: 13px; margin-bottom: 8px; }
+#nadie { margin: 0; }
+.opciones label:hover span { text-decoration: underline; text-underline-offset: 4px; }
+#barra { margin-top: 40px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+#barra .lleno { display: inline-flex; align-items: center; }
+
+/* ---- casillas ---- */
+#envios { margin-top: 32px; }
+#barra:not([hidden]) + #envios { margin-top: 14px; }
+#envios .casilla { height: calc(var(--c) * 2); }
+.casilla .trama { position: absolute; inset: 7px; }
+.casilla > :not(.trama) { position: relative; }
+.casilla h3 { max-height: 5.1em; overflow: hidden; }
+.pct { margin: auto 0 0; font-size: 56px; font-weight: 700; line-height: 1.1; letter-spacing: -.04em; background: var(--b); color: var(--n); padding: 0 8px; font-variant-numeric: tabular-nums; }
+.estado { margin: auto 0 8px; font-size: 13px; line-height: 1.7; max-height: 5.1em; overflow: hidden; overflow-wrap: anywhere; }
+.pct:not([hidden]) + .estado { margin-top: 0; }
+.casilla > .grupo { margin-top: 0; }
+.casilla > .linea { position: absolute; left: 0; bottom: 0; height: 7px; background: var(--b); transition: width .3s linear; }
+
+/* ---- ver una foto o un vídeo sin guardarlo ---- */
+#visor { width: min(1100px, calc(100vw - 40px)); max-width: none; }
+#visor img, #visor video { display: block; max-width: 100%; max-height: 70vh; max-height: 70dvh; margin: 0 auto; }
+#visor p { margin: 14px 0; overflow-wrap: anywhere; }
+
+/* ---- al arrastrar: todo en negativo ---- */
+#soltar { position: fixed; inset: 0; z-index: 10; background: var(--b); color: var(--n); display: grid; place-items: center; pointer-events: none;
+  font-size: clamp(42px, 13vw, 200px); font-weight: 700; letter-spacing: -.03em; text-transform: uppercase; }
+
+@media (max-width: 780px) {
+  #conectar .panel { grid-template-columns: 1fr; }
+  #elegir, #barra .lleno { width: 100%; justify-content: center; }
+  #envios { grid-template-columns: 1fr; }
+}
+/* en pantallas táctiles el «hover» se queda pegado tras tocar */
+@media (hover: none) {
+  :is(button, .boton):hover { background: var(--n); color: var(--b); }
+  .lleno:hover { background: var(--b); color: var(--n); }
+}

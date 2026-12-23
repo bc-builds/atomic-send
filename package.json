@@ -1,0 +1,53 @@
+{
+  "name": "atomic-send",
+  "productName": "Atomic Send",
+  "version": "0.1.0",
+  "description": "Pasa fotos, vídeos y archivos entre tus aparatos por la wifi, sin subirlos a internet",
+  "author": "bc-builds",
+  "private": true,
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "node montar.mjs",
+    "start": "node montar.mjs && electron .",
+    "tipos": "tsc --noEmit",
+    "test": "node montar.mjs && node --test --test-concurrency=1 test/centro.test.mjs test/recorrido.test.mjs",
+    "dist": "node montar.mjs && electron-builder --win --x64 --publish never"
+  },
+  "build": {
+    "appId": "app.atomicsend",
+    "publish": null,
+    "files": [
+      "dist/**",
+      "!dist/centro.js",
+      "!node_modules/**"
+    ],
+    "directories": {
+      "output": "salida"
+    },
+    "electronLanguages": [
+      "es",
+      "en-US"
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "icon": "ui/icono.png"
+    },
+    "portable": {
+      "artifactName": "Atomic-Send-${version}.exe",
+      "unpackDirName": "atomic-send"
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/yazl": "^3.3.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
+    "qrcode-generator": "^2.0.4",
+    "typescript": "^7.1.2",
+    "yazl": "^3.3.1"
+  }
+}

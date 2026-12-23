@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="es" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
+<meta name="format-detection" content="telephone=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'self'">
+<title>Atomic Send</title>
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="apple-touch-icon" href="icono.png">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div id="tirador" hidden></div>
+<main>
+  <p class="lema"><img src="logo.svg" alt="" width="56" height="56"><span class="banda">atomic send_</span></p>
+  <h1><span class="banda">Pasa<br>archivos</span><span class="cursor" aria-hidden="true"></span></h1>
+  <div class="caja">
+    <p class="intro"><span class="banda" id="intro"></span></p>
+
+    <form id="entrar" hidden>
+      <label for="codigo"><span class="banda">El código que sale en el ordenador</span></label>
+      <div class="fila">
+        <input id="codigo" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="11" placeholder="XXXX-XXXX" required>
+        <button class="lleno">Entrar</button>
+      </div>
+    </form>
+
+    <details id="conectar" open hidden>
+      <summary>Conectar un aparato</summary>
+      <div class="panel">
+        <div id="qr" role="img" aria-label="Código QR para conectar un aparato"></div>
+        <div>
+          <h2>Escanéalo con la cámara</h2>
+          <p class="pequeno">O abre esto en el navegador de otro ordenador, móvil o tele:</p>
+          <p class="dato" id="direccion"></p>
+          <p class="pequeno">Código</p>
+          <p class="dato" id="codigoPc"></p>
+        </div>
+        <div class="extra">
+          <label for="red" id="etiquetaRed">Red</label>
+          <select id="red"></select>
+          <p class="pequeno">¿No abre? Los dos tienen que estar en la misma wifi. Si Windows pregunta por el cortafuegos, dale a Permitir.</p>
+          <button type="button" class="accion" id="cambiarCodigo">Cambiar código y echar a todos</button>
+        </div>
+      </div>
+    </details>
+
+    <div id="dentro" hidden>
+      <fieldset>
+        <legend><span class="banda">Mandar a</span></legend>
+        <div id="aparatos" class="opciones"></div>
+        <p id="nadie" hidden><span class="banda">Nadie conectado todavía.</span></p>
+      </fieldset>
+      <button id="elegir" class="lleno">Elegir archivos ↑</button>
+      <input id="archivos" type="file" multiple hidden>
+    </div>
+    <div id="aviso" role="alert" hidden></div>
+    <p class="pie" id="carpeta" hidden><span class="banda"></span><button type="button" class="accion" id="cambiar">Cambiar carpeta</button></p>
+    <details class="pie" id="mio" hidden>
+      <summary></summary>
+      <form class="fila"><input id="nombre" type="text" maxlength="24" aria-label="Nombre de este aparato" autocomplete="off" required><button class="lleno">Guardar</button></form>
+    </details>
+  </div>
+  <div id="barra" hidden>
+    <a class="boton lleno" id="todo" download hidden></a>
+    <button type="button" class="accion" id="limpiar">Quitar lo terminado</button>
+  </div>
+  <section id="envios" class="casillas" aria-label="Archivos"></section>
+</main>
+<dialog id="visor"><div></div><p class="pequeno"></p><button type="button">Cerrar</button></dialog>
+<div id="soltar" hidden aria-hidden="true"><span>Suéltalo</span></div>
+<script src="app.js"></script>
+</body>
+</html>
