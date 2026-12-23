@@ -78,7 +78,7 @@ jobs:
         env: { FOTOS: fotos }
         with:
           api-level: 34
-          target: google_apis
+          target: default   # sin servicios de Google: al actualizarse solos cierran la app a media prueba
           arch: x86_64
           profile: pixel_6
           ram-size: 4096M
