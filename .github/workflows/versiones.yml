@@ -70,7 +70,8 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          sudo udevadm settle; ls -l /dev/kvm
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/powershell   # hace falta sitio
+          sudo udevadm settle; df -h / | tail -1; ls -l /dev/kvm
       - name: Probarlo en un emulador
         timeout-minutes: 18
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d   # v2.38.0
@@ -81,6 +82,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           ram-size: 4096M
+          disk-size: 4096M
           emulator-boot-timeout: 300
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: |

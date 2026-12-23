@@ -13,7 +13,7 @@ const web = createServer((q, r) => {
   const f = q.url === '/' ? 'index.html' : q.url.startsWith('/foto/') ? 'icono.png' : q.url.slice(1);
   try { const d = readFileSync(join('dist/ui', f)); r.writeHead(200, { 'Content-Type': TIPOS[f.split('.').pop()] }); r.end(d); } catch { r.writeHead(404); r.end(); }
 }).listen(0);
-const nav = await chromium.launch({ executablePath: existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined });
+const nav = await chromium.launch({ executablePath: process.env.CHROMIUM ?? (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined) });
 after(async () => { await nav.close(); web.close(); });
 
 const envio = (id, nombre, estado, mas = {}) => ({ id, nombre, bytes: 2400000, mio: false, de: 'Mi PC', subido: 2400000, subida: 'lista', foto: /png/.test(nombre), visible: false, abrible: false, entregas: [{ nombre: 'Pixel', bytes: 0, estado }], ...mas });
