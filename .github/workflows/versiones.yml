@@ -1,0 +1,96 @@
+name: Versiones
+
+on:
+  push:
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+concurrency:
+  group: versiones-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  VERSION: 0.2.${{ github.run_number }}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run tipos
+      - run: npm test
+        env: { CHROMIUM: 'C:\Program Files\Google\Chrome\Application\chrome.exe' }
+      - run: npm version $env:VERSION --no-git-tag-version --allow-same-version
+      - run: npm run dist
+      - name: Abrir el portátil y ver que responde
+        shell: pwsh
+        run: |
+          Start-Process (Get-ChildItem salida/Atomic-Send-*.exe).FullName
+          foreach ($i in 1..60) {
+            try { $r = Invoke-WebRequest http://127.0.0.1:8770/ -UseBasicParsing -TimeoutSec 2; if ($r.Content -match 'Atomic Send') { 'Responde'; exit 0 } } catch { }
+            Start-Sleep 1
+          }
+          throw 'El portátil no responde'
+      - uses: actions/upload-artifact@v6
+        with: { name: windows, path: salida/Atomic-Send-*.exe, if-no-files-found: error, retention-days: 7 }
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - run: npm ci && npm run build
+      - name: Preparar la firma
+        env:
+          FIRMA: ${{ secrets.FIRMA }}
+        run: |
+          if [ -z "$FIRMA" ]; then
+            echo "::warning::Falta el secreto FIRMA: el APK sale con una firma provisional y no podrá actualizar a otro."
+            exit 0
+          fi
+          printf %s "$FIRMA" | base64 -d > "$RUNNER_TEMP/firma.zip"
+          unzip -q "$RUNNER_TEMP/firma.zip" -d android
+          rm "$RUNNER_TEMP/firma.zip"
+          test -f android/firma.properties
+      - name: Compilar
+        working-directory: android
+        run: ./gradlew assembleRelease assembleDebug assembleDebugAndroidTest --console=plain -Pcompilacion=${{ github.run_number }}
+      - name: Preparar el emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sudo udevadm settle; ls -l /dev/kvm
+      - name: Probarlo en un emulador
+        timeout-minutes: 18
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d   # v2.38.0
+        env: { FOTOS: fotos }
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          emulator-boot-timeout: 300
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: |
+            adb install android/app/build/outputs/apk/debug/app-debug.apk
+            adb install android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            timeout -k 5 240 node test/enlace.mjs
+            timeout -k 5 420 node test/android.mjs || (adb logcat -d | grep -iE 'atomic|chromium|AndroidRuntime' | tail -80; exit 1)
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: capturas, path: fotos/*.png, if-no-files-found: ignore, retention-days: 7 }
+      - run: cp android/app/build/outputs/apk/release/app-release.apk "Atomic-Send-$VERSION.apk"
+      - uses: actions/upload-artifact@v6
+        with: { name: android, path: Atomic-Send-*.apk, if-no-files-found: error, retention-days: 7 }

@@ -32,6 +32,12 @@ Para compilarla (JDK 17 o más nuevo y SDK de Android):
 
 Para firmar siempre con la misma clave, crea `android/firma.properties` con `archivo`, `alias` y `clave`. No subas nunca ese archivo ni el `.jks`.
 
+## Compilación automática
+
+Con cada cambio, GitHub Actions (`.github/workflows/versiones.yml`) compila y prueba las dos apps: la de Windows abriéndola de verdad y la de
+Android en un emulador. Los archivos quedan 7 días en la pestaña **Actions**. Con el secreto `FIRMA` (el mismo que en Atomic Convert) el APK
+sale con tu firma; sin él, con una provisional.
+
 ## Límites
 
 - Todos tienen que estar en la misma wifi. Las de invitados, hoteles o institutos a veces no dejan que los aparatos se vean:
