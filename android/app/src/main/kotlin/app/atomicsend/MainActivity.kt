@@ -80,7 +80,7 @@ class MainActivity : Activity() {
             else -> return
         }
         apuntar(uris)
-        if (uris.isEmpty()) Toast.makeText(this, "Eso no es un archivo", Toast.LENGTH_LONG).show()
+        if (uris.isEmpty()) Toast.makeText(this, "El contenido compartido no es un archivo", Toast.LENGTH_LONG).show()
     }
     /** Otra app no puede hacernos mandar nuestros propios ajustes: solo vale lo que ella comparte */
     private fun apuntar(uris: List<Uri>) = synchronized(pendientes) {
@@ -139,7 +139,7 @@ class MainActivity : Activity() {
             r.put("datos", hacer() ?: JSONObject.NULL)
         } catch (e: Exception) {
             if (e !is Aviso) Log.e(Enlace.TAG, "petición $n", e)
-            r.put("error", (e as? Aviso)?.message ?: if (e is IOException) "No llego al ordenador. ¿Sigue abierto Atomic Send?" else "Algo ha fallado.")
+            r.put("error", (e as? Aviso)?.message ?: if (e is IOException) "No se puede conectar con el ordenador. Comprueba que Atomic Send está abierto." else "Se ha producido un error.")
         }
         aLaInterfaz("responder($n, $r)")
     }
@@ -150,9 +150,11 @@ class MainActivity : Activity() {
             val d = JSONObject(datos)
             responder(n) {
                 when (que) {
-                    "estado" -> JSONObject().put("host", Enlace.host).put("dentro", Enlace.dentro).put("conectado", Enlace.conectado).put("solo", Enlace.solo)
+                    "estado" -> JSONObject().put("version", BuildConfig.VERSION_NAME).put("host", Enlace.host).put("dentro", Enlace.dentro).put("conectado", Enlace.conectado).put("solo", Enlace.solo)
                         .put("nombre", Enlace.nombre).put("vista", Enlace.vista ?: JSONObject.NULL).put("guardados", Enlace.ids()).put("pendientes", lista())
                     "entrar" -> { Enlace.entrar(d.getString("direccion"), d.getString("codigo")); null }
+                    "novedad" -> Novedad.buscar()
+                    "descargar" -> { runOnUiThread(::descargar); null }
                     "salir" -> { Enlace.salir(); null }
                     "escanear" -> { runOnUiThread(::escanear); null }
                     "elegir" -> { runOnUiThread(::elegir); null }
@@ -173,18 +175,22 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Abre en el navegador la descarga de la versión nueva. */
+    private fun descargar() {
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Novedad.url ?: return))) } catch (e: ActivityNotFoundException) { avisar("aviso", "No hay ningún navegador instalado.") }
+    }
     private fun escanear() {
         try {
             IntentIntegrator(this).setCaptureActivity(EscanerActivity::class.java).setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
-                .setPrompt("Apunta al QR del ordenador").setBeepEnabled(false).setOrientationLocked(false).setRequestCode(ESCANEAR).initiateScan()
-        } catch (e: ActivityNotFoundException) { avisar("aviso", "No puedo abrir la cámara. Escribe la dirección y el código.") }
+                .setPrompt("Enfoca el código QR del ordenador").setBeepEnabled(false).setOrientationLocked(false).setRequestCode(ESCANEAR).initiateScan()
+        } catch (e: ActivityNotFoundException) { avisar("aviso", "No se puede usar la cámara. Introduce la dirección y el código.") }
     }
     private fun elegir() {
         try {
             @Suppress("DEPRECATION")
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
                 .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), ELEGIR)
-        } catch (e: ActivityNotFoundException) { avisar("aviso", "Este móvil no tiene selector de archivos.") }
+        } catch (e: ActivityNotFoundException) { avisar("aviso", "Este dispositivo no tiene selector de archivos.") }
     }
 
     @Deprecated("Suficiente para una sola pantalla")
@@ -199,11 +205,11 @@ class MainActivity : Activity() {
     }
 
     private fun ver(id: String) {
-        val uri = Enlace.guardados[id] ?: throw Aviso("Ese archivo ya no está.")
+        val uri = Enlace.guardados[id] ?: throw Aviso("El archivo ya no está disponible.")
         try {
             startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, contentResolver.getType(uri) ?: "*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
         } catch (e: ActivityNotFoundException) {
-            throw Aviso("No tienes ninguna app que abra esto.")
+            throw Aviso("No hay ninguna aplicación que pueda abrir este archivo.")
         }
     }
 

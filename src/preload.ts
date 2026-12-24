@@ -12,6 +12,9 @@ contextBridge.exposeInMainWorld('ordenador', {
     const ruta = webUtils.getPathForFile(f);
     return ruta ? pedir('enviar', ruta, para) : pedir('pegado', f.name, new Uint8Array(await f.arrayBuffer()), para);   // pegado: no está en disco
   },
+  version: () => pedir('version'),
+  novedad: () => pedir('novedad'),
+  descargar: () => pedir('descargar'),
   quitar: (id: string) => pedir('quitar', id),
   abrir: (id: string) => pedir('abrir', id),
   ensenar: (id: string) => pedir('ensenar', id),

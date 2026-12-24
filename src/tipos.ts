@@ -1,4 +1,6 @@
 // Lo que el centro le cuenta a cada aparato. Lo comparten src/ y ui/
+/** De dónde salen las versiones nuevas */
+export const REPO = 'bc-builds/atomic-send';
 export type Estado = 'esperando' | 'pasando' | 'hecho' | 'fallo';
 export interface Aparato { id: string; nombre: string; conectado: boolean }
 export interface Entrega { nombre: string; bytes: number; estado: Estado }

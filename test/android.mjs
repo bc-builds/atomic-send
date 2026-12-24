@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { createServer } from 'node:http';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -17,6 +18,8 @@ const hasta = async (que, f, s = 60) => { for (let i = 0; i < s * 5; i++) { try 
 const centro = new Centro({ ui: 'dist/ui', temporal: join(M, 'paso'), carpeta: () => join(M, 'llega'), nombre: 'Mi PC' }, 'ABCD2345');
 await centro.arrancar(8770);
 const iguales = (a, b, que) => assert.ok(a.equals(b), que ?? 'no son idénticos');   // deepEqual con 30 MB distintos agota la memoria
+// hace de GitHub: la app tiene que avisar de esta versión
+createServer((q, r) => r.end(q.url === '/repos/bc-builds/atomic-send/releases/latest' ? JSON.stringify({ tag_name: 'v9.0.0', assets: [{ name: 'Atomic-Send-9.0.0.apk', browser_download_url: 'https://github.com/bc-builds/atomic-send/releases/download/v9.0.0/Atomic-Send-9.0.0.apk' }] }) : '{}')).listen(8124);
 const v = () => centro.vista(PC);
 
 adb('shell', `pm clear ${APP}; rm -rf "/sdcard/Download/Atomic Send" "/sdcard/Pictures/Atomic Send"`);   // lo que dejase otra prueba
@@ -32,11 +35,14 @@ p.on('pageerror', e => errores.push(String(e)));
 const captura = async n => { if (FOTOS) { await espera(1500); writeFileSync(join(FOTOS, n + '.png'), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8 })); } };
 
 await p.waitForSelector('#escanear:visible');
+await p.getByText('Versión 9.0.0 disponible').waitFor();
+await p.click('#buscar');
+await p.getByText('La versión 9.0.0 está disponible.').waitFor();
 await captura('a1-entrar');
 await p.fill('#direccionPc', 'hola'); await p.fill('#codigo', 'abcd-2345'); await p.click('#entrar .fila button');
-await p.getByText('Esa dirección no es').waitFor();
+await p.getByText('Dirección no válida').waitFor();
 await p.fill('#direccionPc', `10.0.2.2:${centro.puerto}`); await p.fill('#codigo', 'MALO2345'); await p.click('#entrar .fila button');
-await p.getByText('Ese código no es').waitFor();
+await p.getByText('Código incorrecto').waitFor();
 // lo mismo que hace la cámara al leer el QR
 await p.evaluate(x => recibir('qr', x), `http://10.0.2.2:${centro.puerto}/#ABCD2345`);
 await hasta('conectado', () => v().aparatos[0]?.conectado);
@@ -96,7 +102,7 @@ await p.click('#mandarPendientes');
 await hasta('solo a la tableta', () => centro.vista([...v().aparatos].find(a => a.nombre === 'Tableta').id).envios.length === 1);
 
 centro.cambiarCodigo('NUEVO234');
-await p.getByText('El código ha cambiado').waitFor();
+await p.getByText('El código de acceso ha cambiado').waitFor();
 assert.equal(await p.evaluate(() => fetch('https://github.com/').then(() => 'red', () => 'sin red')), 'sin red', 'la interfaz no sale a la red');
 assert.deepEqual(errores.filter(e => !/github/.test(e)), []);
 assert.ok(!adb('logcat', '-d', '-b', 'crash').includes(APP), 'sin cierres');

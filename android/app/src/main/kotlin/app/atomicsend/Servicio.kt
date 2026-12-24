@@ -29,7 +29,7 @@ class Servicio : Service() {
     }
 
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
-        startForeground(1, aviso(this, "Pasando archivos…", true), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        startForeground(1, aviso(this, "Transfiriendo archivos…", true), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         enMarcha = true
         // si ha acabado antes de que Android lo arrancase, se para aquí: pararlo antes de startForeground cierra la app
         if (!Enlace.ocupado) stopSelf()

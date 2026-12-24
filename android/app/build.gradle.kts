@@ -20,6 +20,9 @@ android {
         val compilacion = (findProperty("compilacion") as String?)?.toInt() ?: 0
         versionCode = 2000 + compilacion
         versionName = "0.2.$compilacion"
+        // Dónde mirar si hay versión nueva
+        buildConfigField("String", "REPOSITORIO", "\"bc-builds/atomic-send\"")
+        buildConfigField("String", "API", "\"https://api.github.com\"")
         testInstrumentationRunner = "app.atomicsend.Prueba"
     }
     buildFeatures.buildConfig = true
@@ -31,6 +34,9 @@ android {
         storePassword = firma.getProperty("clave")
         keyAlias = firma.getProperty("alias")
         keyPassword = firma.getProperty("clave")
+    }
+    buildTypes.getByName("debug") {
+        buildConfigField("String", "API", "\"http://10.0.2.2:8124\"")   // el ordenador, visto desde el emulador: test/android.mjs
     }
     buildTypes.getByName("release") {
         isMinifyEnabled = false

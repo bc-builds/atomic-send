@@ -39,7 +39,7 @@ jobs:
           }
           throw 'El portátil no responde'
       - uses: actions/upload-artifact@v6
-        with: { name: windows, path: salida/Atomic-Send-*.exe, if-no-files-found: error, retention-days: 7 }
+        with: { name: windows, path: salida/Atomic-Send-*.exe, if-no-files-found: error, retention-days: 3 }
 
   android:
     runs-on: ubuntu-latest
@@ -52,17 +52,19 @@ jobs:
         with: { distribution: temurin, java-version: "21", cache: gradle }
       - run: npm ci && npm run build
       - name: Preparar la firma
+        id: firma
         env:
           FIRMA: ${{ secrets.FIRMA }}
         run: |
           if [ -z "$FIRMA" ]; then
-            echo "::warning::Falta el secreto FIRMA: el APK sale con una firma provisional y no podrá actualizar a otro."
+            echo "::warning::Falta el secreto FIRMA: el APK se compila y se prueba, pero no se publica."
             exit 0
           fi
           printf %s "$FIRMA" | base64 -d > "$RUNNER_TEMP/firma.zip"
           unzip -q "$RUNNER_TEMP/firma.zip" -d android
           rm "$RUNNER_TEMP/firma.zip"
           test -f android/firma.properties
+          echo "lista=si" >> "$GITHUB_OUTPUT"
       - name: Compilar
         working-directory: android
         run: ./gradlew assembleRelease assembleDebug assembleDebugAndroidTest --console=plain -Pcompilacion=${{ github.run_number }}
@@ -93,6 +95,31 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: always()
         with: { name: capturas, path: fotos/*.png, if-no-files-found: ignore, retention-days: 7 }
-      - run: cp android/app/build/outputs/apk/release/app-release.apk "Atomic-Send-$VERSION.apk"
+      - if: steps.firma.outputs.lista == 'si'
+        run: cp android/app/build/outputs/apk/release/app-release.apk "Atomic-Send-$VERSION.apk"
       - uses: actions/upload-artifact@v6
-        with: { name: android, path: Atomic-Send-*.apk, if-no-files-found: error, retention-days: 7 }
+        if: steps.firma.outputs.lista == 'si'
+        with: { name: android, path: Atomic-Send-*.apk, if-no-files-found: error, retention-days: 3 }
+
+  publicar:
+    needs: [windows, android]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/download-artifact@v7
+        with: { path: listo, pattern: "{windows,android}", merge-multiple: true }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          antes=$(git describe --tags --abbrev=0 2> /dev/null || true)
+          {
+            echo "## Cambios"; git log --no-merges --format='- %s' "${antes:+$antes..}HEAD" -- src ui android/app/src/main   # solo lo que cambia en las apps
+            echo; echo "## Instalación"
+            echo "- **Windows:** descarga el archivo \`.exe\` y ábrelo. No requiere instalación."
+            if ls listo/*.apk > /dev/null 2>&1; then echo "- **Android 10 o posterior:** descarga el archivo \`.apk\` y ábrelo en el dispositivo."; fi
+          } > notas.md
+          gh release create "v$VERSION" listo/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Atomic Send $VERSION" --notes-file notas.md

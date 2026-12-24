@@ -11,7 +11,7 @@ function avisar(...m: string[]) {
   $('aviso').hidden = !m.length;
   $('aviso').replaceChildren(...m.slice(0, 5).map(t => { const p = crear('p'); p.append(crear('span', '', t)); return p; }));
 }
-const fallo = (e: unknown) => avisar(e instanceof Error && !(e instanceof TypeError) ? e.message : 'No llego al ordenador. ¿Sigue abierto Atomic Send?');
+const fallo = (e: unknown) => avisar(e instanceof Error && !(e instanceof TypeError) ? e.message : 'No se puede conectar con el ordenador. Comprueba que Atomic Send está abierto.');
 
 let vista: Vista | null = null;
 const apagados = new Set<string>();   // a quién no mandar: los que se conecten nuevos entran marcados
@@ -44,12 +44,12 @@ const quitar = (id: string) => pc ? pc.quitar(id) : app ? app.quitar(id) : web!.
 let guardados = new Set<string>();   // en la app: lo que ya está en este móvil y se puede abrir
 
 function lectura(e: Envio): { texto: string; parte: number | null; fin: boolean } {
-  if (e.subida === 'fallo') return { texto: e.error ?? 'Se ha cortado.', parte: null, fin: true };
+  if (e.subida === 'fallo') return { texto: e.error ?? 'Transferencia interrumpida.', parte: null, fin: true };
   if (e.subida === 'pasando') return { texto: `${peso(e.subido)} de ${peso(e.bytes)}`, parte: e.bytes ? e.subido / e.bytes : 0, fin: false };
   const van = e.entregas.filter(x => x.estado === 'pasando');
-  if (van.length) return { texto: `${peso(e.bytes)} · ${e.mio ? 'bajándolo ' + van.map(x => x.nombre).join(', ') : 'guardando'}`, parte: Math.min(...van.map(x => x.bytes / (e.bytes || 1))), fin: false };
+  if (van.length) return { texto: `${peso(e.bytes)} · ${e.mio ? 'descargando en ' + van.map(x => x.nombre).join(', ') : 'guardando…'}`, parte: Math.min(...van.map(x => x.bytes / (e.bytes || 1))), fin: false };
   const faltan = e.entregas.filter(x => x.estado !== 'hecho').map(x => x.nombre), fin = !faltan.length;
-  if (e.mio) return { texto: `${peso(e.bytes)} · ${fin ? 'entregado a ' + e.entregas.map(x => x.nombre).join(', ') : 'listo, falta que lo guarde ' + faltan.join(', ')}`, parte: null, fin };
+  if (e.mio) return { texto: `${peso(e.bytes)} · ${fin ? 'entregado a ' + e.entregas.map(x => x.nombre).join(', ') : 'pendiente de guardar en ' + faltan.join(', ')}`, parte: null, fin };
   return { texto: `${peso(e.bytes)} · de ${e.de}${fin ? ' · guardado' : ''}`, parte: null, fin };
 }
 
@@ -83,9 +83,9 @@ function pintarEnvio(e: Envio): HTMLElement {
     const b: HTMLElement[] = [];
     if (app && baja) {
       if (aqui) b.push(boton('Abrir', () => app!.pedir('abrir', { id: e.id })));
-      else { const g = boton(l.fin ? 'Otra vez' : 'Guardar ↓', () => app!.pedir('guardar', { id: e.id })); if (!l.fin) g.classList.add('inversa'); b.push(g); }
+      else { const g = boton(l.fin ? 'Guardar de nuevo' : 'Guardar ↓', () => app!.pedir('guardar', { id: e.id })); if (!l.fin) g.classList.add('inversa'); b.push(g); }
     } else if (baja) {
-      const a = crear('a', 'boton accion' + (l.fin ? '' : ' inversa'), l.fin ? 'Otra vez' : 'Guardar ↓');
+      const a = crear('a', 'boton accion' + (l.fin ? '' : ' inversa'), l.fin ? 'Guardar de nuevo' : 'Guardar ↓');
       a.href = web!.url('archivo/' + e.id); a.download = e.nombre;
       b.push(a);
       if (e.visible) b.push(boton('Ver', () => ver(e)));
@@ -109,10 +109,10 @@ function pintar(v: Vista) {
   v.envios.forEach((e, i) => { const r = pintarEnvio(e); if (zona.children[i] !== r) zona.insertBefore(r, zona.children[i] ?? null); });
   const pendientes = !web ? [] : v.envios.filter(e => !e.mio && e.entregas.some(x => x.estado === 'esperando'));
   $('todo').hidden = pendientes.length < 2;
-  $('todo').textContent = `Guardar los ${pendientes.length} en un zip ↓`;
+  $('todo').textContent = `Guardar ${pendientes.length} archivos en ZIP ↓`;
   $('limpiar').hidden = !v.envios.some(e => lectura(e).fin);
   $('barra').hidden = $('todo').hidden && $('limpiar').hidden;
-  if (!pc) $('mio').querySelector('summary')!.textContent = `Este aparato se llama ${v.yo.nombre}`;
+  if (!pc) $('mio').querySelector('summary')!.textContent = `Nombre de este dispositivo: ${v.yo.nombre}`;
   if (app) pintarPendientes();
   if (pc && v.aparatos.length && !conocidos) { conocidos = true; $<HTMLDetailsElement>('conectar').open = false; }
   if (!v.aparatos.length) conocidos = false;
@@ -125,7 +125,7 @@ const visor = $<HTMLDialogElement>('visor');
 function ver(e: Envio) {
   const video = /\.(mp4|m4v|mov|webm|mkv|3gp|mp3|m4a|wav|ogg|opus|flac|aac)$/i.test(e.nombre), m = crear(video ? 'video' : 'img');
   if (m instanceof HTMLVideoElement) { m.controls = true; m.playsInline = true; m.autoplay = true; }
-  m.onerror = () => { visor.close(); avisar('Este navegador no sabe enseñarlo. Guárdalo y ábrelo con otra app.'); };
+  m.onerror = () => { visor.close(); avisar('Este formato no se puede previsualizar. Guárdalo y ábrelo con otra aplicación.'); };
   m.src = web!.url('archivo/' + e.id, '&ver');
   visor.querySelector('div')!.replaceChildren(m);
   visor.querySelector('p')!.textContent = e.nombre + (video ? '' : '. Mantén pulsada la foto para guardarla en tu galería.');
@@ -139,18 +139,18 @@ let cola: Promise<unknown> = Promise.resolve(), enCola = 0;
 function mandar(fs: File[]) {
   if (!fs.length) return;
   const para = destinos();
-  if (!para.length) return avisar(vista?.aparatos.length ? 'Marca a qué aparato lo mandas.' : 'Conecta antes un aparato.');
+  if (!para.length) return avisar(vista?.aparatos.length ? 'Selecciona al menos un dispositivo de destino.' : 'Conecta primero un dispositivo.');
   avisar();
   const males: string[] = [];
   enCola += fs.length;
   for (const f of fs) cola = cola.then(async () => {   // de uno en uno: así no se atasca la wifi
-    try { await (pc ? pc.enviar(f, para) : web!.subir(f, para)); } catch (e) { males.push(e instanceof Error ? e.message : 'Algo ha fallado.'); avisar(...males); } finally { enCola--; }
+    try { await (pc ? pc.enviar(f, para) : web!.subir(f, para)); } catch (e) { males.push(e instanceof Error ? e.message : 'Se ha producido un error.'); avisar(...males); } finally { enCola--; }
   });
 }
 const campo = $<HTMLInputElement>('archivos');
 $('elegir').onclick = () => {
   if (!app) return campo.click();
-  if (!destinos().length) return avisar('Marca a qué aparato lo mandas.');
+  if (!destinos().length) return avisar('Selecciona al menos un dispositivo de destino.');
   avisar();
   app.pedir('elegir').catch(fallo);
 };
@@ -171,7 +171,7 @@ function pintarSitio(s: Situacion) {
   if (JSON.stringify(s) === JSON.stringify(sitio)) return;
   sitio = s;
   $('carpeta').hidden = false;
-  $('carpeta').firstElementChild!.textContent = 'Lo que te manden se guarda en ' + s.carpeta;
+  $('carpeta').firstElementChild!.textContent = 'Los archivos recibidos se guardan en ' + s.carpeta;
   const red = $<HTMLSelectElement>('red'), antes = red.value;
   red.replaceChildren(...s.redes.map(r => { const o = crear('option', '', `${r.nombre} · ${r.ip}`); o.value = r.ip; return o; }));
   if (s.redes.some(r => r.ip === antes)) red.value = antes;
@@ -181,7 +181,7 @@ function pintarSitio(s: Situacion) {
 function pintarQr() {
   const ip = $<HTMLSelectElement>('red').value, s = sitio!;
   $('codigoPc').textContent = conGuion(s.codigo);
-  if (!ip) { $('direccion').textContent = 'Este ordenador no está en ninguna red.'; $('qr').replaceChildren(); return; }
+  if (!ip) { $('direccion').textContent = 'Este ordenador no está conectado a ninguna red.'; $('qr').replaceChildren(); return; }
   $('direccion').textContent = `http://${ip}:${s.puerto}`;
   const q = qrcode(0, 'M');
   q.addData(`http://${ip}:${s.puerto}/#${s.codigo}`);
@@ -209,6 +209,29 @@ async function entrar(codigo: string) {
   } catch (e) { if (e instanceof Fuera) pedirCodigo(e.message); else { pedirCodigo(); fallo(e); } }
 }
 
+/** Versión nueva: se busca al abrir, cada seis horas (el ordenador puede estar días abierto) y con el botón, que siempre contesta */
+function vigilarNovedad(actual: string, buscar: () => Promise<{ version: string } | null>, descargar: () => Promise<void>) {
+  const b = $<HTMLButtonElement>('buscar'), dice = $('resultado');
+  const mirar = async (aMano: boolean) => {
+    if (aMano) { b.disabled = true; dice.textContent = 'Buscando actualizaciones…'; }
+    let m = 'Tienes la última versión.';
+    try {
+      const n = await buscar();
+      if (n) {
+        $('novedad').querySelector('p')!.textContent = `Versión ${n.version} disponible`;
+        $('novedad').hidden = false;
+        m = `La versión ${n.version} está disponible.`;
+      }
+    } catch (e) { m = e instanceof Error ? e.message : 'No se ha podido comprobar.'; }
+    if (aMano) { dice.textContent = m; b.disabled = false; }
+  };
+  $('acerca').hidden = false;
+  $('version').textContent = `Atomic Send ${actual}`;
+  document.querySelector<HTMLButtonElement>('.descargar')!.onclick = () => { descargar().catch(fallo); };
+  b.onclick = () => mirar(true);
+  void mirar(false);
+  setInterval(() => mirar(false), 6 * 3600_000);
+}
 let corte = 0, cortado = false;
 function conexion(si: boolean) {
   clearTimeout(corte);
@@ -227,7 +250,7 @@ function pintarPendientes() {
   $('pendientes').hidden = !pendientes.length;
   const n = pendientes.length;
   $('pendientes').querySelector('h2')!.textContent = n === 1 ? pendientes[0].nombre : `${n} archivos`;
-  $('pendientes').querySelector('p')!.textContent = 'Elige abajo a quién y dale a Mandar.';
+  $('pendientes').querySelector('p')!.textContent = 'Selecciona el destino y pulsa Enviar.';
 }
 function mandarPendientes(para: string[]) {
   pendientes = []; compartido = false;
@@ -259,8 +282,9 @@ function recibir(que: string, d: any) {
 
 if (pc) {
   $('tirador').hidden = $('conectar').hidden = $('dentro').hidden = false;
-  $('intro').textContent = 'Fotos, vídeos y lo que sea entre todos tus aparatos. Va por tu wifi: no se sube nada a internet.';
+  $('intro').textContent = 'Fotos, vídeos y archivos entre todos tus dispositivos, por tu red wifi. Nada se sube a internet.';
   pc.alCambiar(pintar);
+  void pc.version().then(v => vigilarNovedad(v, () => pc.novedad(), () => pc.descargar()));
   const mirar = () => pc.situacion().then(pintarSitio, fallo);
   void mirar();
   setInterval(mirar, 5000);   // por si cambias de wifi
@@ -268,27 +292,28 @@ if (pc) {
   $('cambiar').onclick = async () => { if (await pc.cambiarCarpeta()) void mirar(); };
   $('cambiarCodigo').onclick = async () => { await pc.cambiarCodigo(); void mirar(); };
 } else if (window.Nativo) {
-  $('intro').textContent = 'Fotos, vídeos y lo que sea entre todos tus aparatos, por tu wifi. También desde Compartir en cualquier app.';
+  $('intro').textContent = 'Fotos, vídeos y archivos entre todos tus dispositivos, por tu red wifi. También desde el menú Compartir.';
   $('escanear').hidden = $('aMano').hidden = false;
   app = new App(window.Nativo, recibir);
   $('escanear').onclick = () => { avisar(); app!.pedir('escanear').catch(fallo); };
   $('entrar').onsubmit = e => { e.preventDefault(); entrarApp($<HTMLInputElement>('direccionPc').value, $<HTMLInputElement>('codigo').value); };
   $('salir').onclick = () => { app!.pedir('salir').catch(fallo); };
   $('solo').onchange = () => { app!.pedir('solo', { si: $<HTMLInputElement>('solo').checked }).catch(fallo); };
-  $('mandarPendientes').onclick = () => { const para = destinos(); if (para.length) mandarPendientes(para); else avisar('Marca a qué aparato lo mandas.'); };
+  $('mandarPendientes').onclick = () => { const para = destinos(); if (para.length) mandarPendientes(para); else avisar('Selecciona al menos un dispositivo de destino.'); };
   $('descartar').onclick = () => { pendientes = []; pintarPendientes(); app!.pedir('descartar').catch(fallo); };
   app.pedir<EstadoApp>('estado').then(e => {
+    vigilarNovedad(e.version, () => app!.pedir('novedad'), () => app!.pedir('descargar'));
     guardados = new Set(e.guardados); pendientes = e.pendientes; compartido = pendientes.length > 0;
     $<HTMLInputElement>('solo').checked = e.solo;
     $<HTMLInputElement>('nombre').value = e.nombre;
     $<HTMLInputElement>('direccionPc').value = e.host;
-    if (!e.dentro) return pedirCodigo(compartido ? 'Conéctate a tu ordenador y lo mando.' : '');
+    if (!e.dentro) return pedirCodigo(compartido ? 'Conéctate al ordenador para enviar los archivos.' : '');
     abrirApp();
     if (e.vista) pintar(e.vista);
     conexion(e.conectado);
   }, fallo);
 } else {
-  $('intro').textContent = 'Fotos, vídeos y lo que sea entre todos tus aparatos. Deja esta página abierta mientras pasan.';
+  $('intro').textContent = 'Fotos, vídeos y archivos entre todos tus dispositivos. Mantén esta página abierta durante la transferencia.';
   web = new Web(pintar, conexion, pedirCodigo);
   $('entrar').onsubmit = e => { e.preventDefault(); void entrar($<HTMLInputElement>('codigo').value.toUpperCase().replace(/[^A-Z0-9]/g, '')); };
   $<HTMLInputElement>('nombre').value = guardado.leer('nombre');

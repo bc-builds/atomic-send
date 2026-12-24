@@ -6,6 +6,9 @@ export interface Ordenador {
   situacion(): Promise<Situacion>;
   alCambiar(f: (v: Vista) => void): void;
   enviar(f: File, para: string[]): Promise<void>;
+  version(): Promise<string>;
+  novedad(): Promise<{ version: string } | null>;
+  descargar(): Promise<void>;
   quitar(id: string): Promise<void>;
   abrir(id: string): Promise<void>;
   ensenar(id: string): Promise<void>;
@@ -43,7 +46,7 @@ export class Web implements Cliente {
   url(ruta: string, mas = '') { return `/${ruta}?t=${this.ficha}${mas}`; }
   private async pedir(url: string, cuerpo?: string) {
     const r = await fetch(url, { method: 'POST', body: cuerpo }), d = await r.json().catch(() => ({}));
-    if (!r.ok) throw r.status === 401 || r.status === 403 ? new Fuera(d.error) : Error(d.error ?? 'Algo ha fallado.');
+    if (!r.ok) throw r.status === 401 || r.status === 403 ? new Fuera(d.error) : Error(d.error ?? 'Se ha producido un error.');
   }
   async entrar(codigo: string) {
     await this.pedir('/entrar', JSON.stringify({ codigo, ficha: this.ficha, nombre: leer('nombre') || modelo() }));
@@ -56,7 +59,7 @@ export class Web implements Cliente {
     const c = this.canal = new EventSource(this.url('eventos'));
     c.onopen = () => this.alConectar(true);
     c.onmessage = e => this.alCambiar(JSON.parse(e.data));
-    c.addEventListener('fuera', () => this.salir('El código ha cambiado. Míralo en el ordenador.'));
+    c.addEventListener('fuera', () => this.salir('El código de acceso ha cambiado. Consulta el nuevo en el ordenador.'));
     c.onerror = () => { this.alConectar(false); c.close(); if (this.canal === c) setTimeout(() => { if (this.canal === c) void this.volver(); }, 2000); };
   }
   private salir(m: string) { this.dentro = false; this.canal?.close(); this.canal = null; guardar('codigo', ''); this.alSalir(m); }
@@ -75,8 +78,8 @@ export class Web implements Cliente {
     return new Promise((ok, mal) => {
       const x = new XMLHttpRequest();
       x.open('POST', this.url('subir', `&nombre=${encodeURIComponent(f.name)}&para=${para.join(',')}`));
-      x.onload = () => { let m = ''; try { m = JSON.parse(x.responseText).error ?? ''; } catch { /* sin cuerpo */ } x.status === 200 ? ok() : mal(Error(`${f.name}: ${m || 'no ha pasado.'}`)); };
-      x.onerror = () => this.cancelado ? ok() : mal(Error(`${f.name}: se ha cortado. Vuelve a mandarlo.`));
+      x.onload = () => { let m = ''; try { m = JSON.parse(x.responseText).error ?? ''; } catch { /* sin cuerpo */ } x.status === 200 ? ok() : mal(Error(`${f.name}: ${m || 'no se ha podido enviar.'}`)); };
+      x.onerror = () => this.cancelado ? ok() : mal(Error(`${f.name}: transferencia interrumpida. Vuelve a enviarlo.`));
       x.send(f);
     });
   }
@@ -84,7 +87,7 @@ export class Web implements Cliente {
 
 // ---- la app de Android: responde Kotlin (MainActivity.kt) y quien habla con el ordenador es Enlace.kt ----
 export interface Pendiente { nombre: string; bytes: number }
-export interface EstadoApp { host: string; dentro: boolean; conectado: boolean; solo: boolean; nombre: string; vista: Vista | null; guardados: string[]; pendientes: Pendiente[] }
+export interface EstadoApp { version: string; host: string; dentro: boolean; conectado: boolean; solo: boolean; nombre: string; vista: Vista | null; guardados: string[]; pendientes: Pendiente[] }
 interface Kotlin { pedir(n: number, que: string, datos: string): void }
 declare global { interface Window { Nativo?: Kotlin; responder?: unknown; recibir?: unknown } }
 export class App implements Cliente {

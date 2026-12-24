@@ -101,7 +101,7 @@ object Enlace {
     private fun mirar(c: HttpURLConnection): HttpURLConnection {
         val r = c.responseCode
         if (r == 200) return c
-        val m = try { JSONObject(c.errorStream.bufferedReader().readText()).getString("error") } catch (e: Exception) { "Eso no parece Atomic Send." }
+        val m = try { JSONObject(c.errorStream.bufferedReader().readText()).getString("error") } catch (e: Exception) { "En esa dirección no responde Atomic Send." }
         c.disconnect()
         throw if (r == 401 || r == 403) Fuera(m) else Aviso(m)
     }
@@ -123,14 +123,14 @@ object Enlace {
     /** Acepta lo que lleva el QR, http://192.168.1.5:8770/#CODIGO, o la dirección a mano con el código aparte */
     fun entrar(direccion: String, aMano: String) {
         val m = Regex("""^\s*(?:http://)?(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{1,5}))?/?(?:#([A-Za-z0-9-]+))?\s*$""").find(direccion)
-            ?: throw Aviso("Esa dirección no es. Es como 192.168.1.5:8770 y sale en el ordenador.")
+            ?: throw Aviso("Dirección no válida. Debe tener el formato 192.168.1.5:8770, como se muestra en el ordenador.")
         val (ip, puerto, delQr) = m.destructured
         val h = "$ip:${puerto.ifEmpty { "8770" }}"
         val c = delQr.ifEmpty { aMano }.uppercase().filter { it.isLetterOrDigit() }
-        if (c.isEmpty()) throw Aviso("Falta el código. Sale en el ordenador.")
+        if (c.isEmpty()) throw Aviso("Introduce el código que muestra el ordenador.")
         try { presentarse(h, c) } catch (e: IOException) {
             Log.i(TAG, "entrar", e)
-            throw Aviso("No llego a ese ordenador. ¿Está abierto Atomic Send y estáis en la misma wifi?")
+            throw Aviso("No se puede conectar con el ordenador. Comprueba que Atomic Send está abierto y que ambos dispositivos usan la misma red wifi.")
         }
         if (h != host) { vista = null; pedidos.clear() }
         ajustes.edit().putString("host", h).putString("codigo", c).apply()
@@ -196,7 +196,7 @@ object Enlace {
                     when {
                         l.startsWith("event: ") -> tipo = l.substring(7)
                         l.startsWith("data: ") -> {
-                            if (tipo == "fuera") throw Fuera("El código ha cambiado. Míralo en el ordenador.")
+                            if (tipo == "fuera") throw Fuera("El código de acceso ha cambiado. Consulta el nuevo en el ordenador.")
                             vista = JSONObject(l.substring(6))
                             oyente?.invoke("vista", vista)
                             if (solo) guardarPendientes()
@@ -233,15 +233,15 @@ object Enlace {
         // si aún no había llegado a arrancar, se para él solo
         if (Servicio.enMarcha) ctx.stopService(Intent(ctx, Servicio::class.java))
         if (!delante) {
-            ctx.getSystemService(NotificationManager::class.java).notify(2, Servicio.aviso(ctx, "Archivos pasados", false))
+            ctx.getSystemService(NotificationManager::class.java).notify(2, Servicio.aviso(ctx, "Transferencia completada", false))
             colgarLuego()
         }
     }
     private fun motivo(e: Throwable) = when {
         e is Aviso -> e.message!!
-        e is SecurityException -> "ya no tengo permiso para leerlo. Elígelo otra vez."
-        "ENOSPC" in e.toString() -> "no queda sitio en el móvil."
-        else -> "se ha cortado."
+        e is SecurityException -> "permiso de lectura caducado. Selecciónalo de nuevo."
+        "ENOSPC" in e.toString() -> "no hay espacio suficiente en el dispositivo."
+        else -> "transferencia interrumpida."
     }
 
     // ---- mandar ----
@@ -280,7 +280,7 @@ object Enlace {
             if (!cancelada(n)) oyente?.invoke("aviso", "$n: ${motivo(e)}")
         } finally { copia?.delete() }
     }
-    private fun leer(uri: Uri) = ctx.contentResolver.openInputStream(uri) ?: throw Aviso("no puedo leerlo.")
+    private fun leer(uri: Uri) = ctx.contentResolver.openInputStream(uri) ?: throw Aviso("no se puede leer.")
     /** Al darle a Cancelar, el corte no es un fallo que contar */
     private fun cancelada(nombre: String): Boolean {
         val e = vista?.optJSONArray("envios") ?: return false
@@ -342,7 +342,7 @@ object Enlace {
                 else -> null
             }
         } catch (e: IllegalArgumentException) { null }   // un tipo de imagen que la galería no conoce
-            ?: hueco(MediaStore.Downloads.getContentUri(v), Environment.DIRECTORY_DOWNLOADS, t) ?: throw Aviso("no me deja guardar.")
+            ?: hueco(MediaStore.Downloads.getContentUri(v), Environment.DIRECTORY_DOWNLOADS, t) ?: throw Aviso("no se ha podido guardar.")
         try {
             cr.openOutputStream(uri)!!.use(llenar)
             cr.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)

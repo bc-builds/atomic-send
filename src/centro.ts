@@ -91,7 +91,7 @@ export class Centro {
       });
       if (ok) return this.puerto = (this.servidor.address() as AddressInfo).port;
     }
-    throw new Aviso('No encuentro un puerto libre.');
+    throw new Aviso('No hay ningún puerto disponible.');
   }
   parar() { clearInterval(this.latido); this.servidor.close(); this.servidor.closeAllConnections(); }
   get ocupado() { return [...this.envios.values()].some(e => e.subida === 'pasando' || [...e.destinos.values()].some(d => d.estado === 'pasando')); }
@@ -133,7 +133,7 @@ export class Centro {
   private nuevo(de: string, para: string[], nombre: string, bytes: number, ruta: string | null): Guardado {
     const hay = new Set([PC, ...[...this.socios.values()].map(s => s.id)]);
     const destinos = [...new Set(para)].filter(p => p !== de && hay.has(p));
-    if (!destinos.length) throw new Aviso('Elige a qué aparato lo mandas.');
+    if (!destinos.length) throw new Aviso('Selecciona al menos un dispositivo de destino.');
     const e: Guardado = { id: randomUUID(), nombre: nombreSeguro(nombre), bytes, de, deNombre: this.nombres.get(de)!, ruta, subido: ruta ? bytes : 0, subida: ruta ? 'lista' : 'pasando',
       destinos: new Map(destinos.map(d => [d, { bytes: 0, estado: 'esperando' }])) };
     this.envios.set(e.id, e);
@@ -143,12 +143,12 @@ export class Centro {
   /** Desde el ordenador no se copia nada: los demás lo leen de donde está */
   async enviar(ruta: string, para: string[]) {
     const s = await stat(ruta);
-    if (!s.isFile()) throw new Aviso('Es una carpeta: suelta los archivos de dentro.');
+    if (!s.isFile()) throw new Aviso('No se pueden enviar carpetas. Selecciona los archivos que contiene.');
     this.nuevo(PC, para, basename(ruta), s.size, ruta);
   }
   ruta(id: string): string {
     const r = this.envios.get(id)?.ruta;
-    if (!r) throw new Aviso('Ese archivo ya no está.', 404);
+    if (!r) throw new Aviso('El archivo ya no está disponible.', 404);
     return r;
   }
   quitar(quien: string, id: string) {
@@ -188,7 +188,7 @@ export class Centro {
       }
       if (q.method === 'POST' && u.pathname === '/entrar') return await this.entrar(q, r);
       const socio = this.socios.get(u.searchParams.get('t') ?? '');
-      if (!socio) throw new Aviso('Vuelve a entrar con el código.', 401);
+      if (!socio) throw new Aviso('Vuelve a introducir el código.', 401);
       const [, que, id] = u.pathname.split('/');
       if (q.method === 'GET' && que === 'eventos') return this.eventos(socio, r);
       if (q.method === 'GET' && que === 'archivo') return await this.servir(socio, id, u.searchParams.has('ver'), q, r);
@@ -196,7 +196,7 @@ export class Centro {
       if (q.method === 'POST' && que === 'subir') return await this.subir(socio, u.searchParams, q, r);
       if (q.method === 'POST' && que === 'quitar') { this.quitar(socio.id, id); return this.json(r, {}); }
       if (q.method === 'POST' && que === 'nombre') { this.nombrar(socio, u.searchParams.get('nombre') ?? ''); return this.json(r, {}); }
-      throw new Aviso('Aquí no hay nada.', 404);
+      throw new Aviso('Página no encontrada.', 404);
     } catch (x) {
       if (r.headersSent) { r.destroy(); return; }
       if (!(x instanceof Aviso)) console.error(x);
@@ -210,19 +210,19 @@ export class Centro {
 
   private async entrar(q: IncomingMessage, r: ServerResponse) {
     const ip = q.socket.remoteAddress ?? '', f = this.fallos.get(ip);
-    if (f && f.n >= 8 && f.hasta > Date.now()) throw new Aviso('Demasiados intentos. Espera un minuto.', 429);
+    if (f && f.n >= 8 && f.hasta > Date.now()) throw new Aviso('Demasiados intentos. Vuelve a probar en un minuto.', 429);
     let texto = '';
-    for await (const t of q) { texto += t; if (texto.length > 2000) throw new Aviso('Demasiado largo.', 413); }
+    for await (const t of q) { texto += t; if (texto.length > 2000) throw new Aviso('La petición es demasiado grande.', 413); }
     let d: { codigo?: unknown; ficha?: unknown; nombre?: unknown };
-    try { d = JSON.parse(texto) ?? {}; } catch { throw new Aviso('No lo entiendo.'); }
+    try { d = JSON.parse(texto) ?? {}; } catch { throw new Aviso('Petición no válida.'); }
     if (!timingSafeEqual(huella(normal(String(d.codigo ?? ''))), huella(this.codigo))) {
       const antes = f && f.hasta > Date.now() ? f.n : 0;
       this.fallos.set(ip, { n: antes + 1, hasta: Date.now() + 60000 });
-      throw new Aviso('Ese código no es. Míralo en el ordenador.', 403);
+      throw new Aviso('Código incorrecto. Consúltalo en el ordenador.', 403);
     }
     this.fallos.delete(ip);
     const ficha = String(d.ficha ?? '');
-    if (!/^[0-9a-f]{32}$/.test(ficha)) throw new Aviso('No lo entiendo.');
+    if (!/^[0-9a-f]{32}$/.test(ficha)) throw new Aviso('Petición no válida.');
     let s = this.socios.get(ficha);
     if (!s) {
       // el id sale de la ficha: si vuelve más tarde, sigue siendo el mismo aparato
@@ -252,7 +252,7 @@ export class Centro {
 
   private async subir(s: Socio, p: URLSearchParams, q: IncomingMessage, r: ServerResponse) {
     const bytes = Number(q.headers['content-length']);
-    if (!Number.isSafeInteger(bytes)) throw new Aviso('Falta el tamaño.', 411);
+    if (!Number.isSafeInteger(bytes)) throw new Aviso('Falta el tamaño del archivo.', 411);
     const e = this.nuevo(s.id, (p.get('para') ?? '').split(','), p.get('nombre') ?? '', bytes, null);
     const alPc = e.destinos.get(PC);
     const medio = join(this.op.temporal, e.id);   // a medias nunca aparece en la carpeta
@@ -262,7 +262,7 @@ export class Centro {
       await mkdir(this.op.temporal, { recursive: true });
       const cuenta = new Transform({ transform: (t: Buffer, _c, sigue) => { e.subido += t.length; if (alPc) alPc.bytes = e.subido; this.cambio(); sigue(null, t); } });
       await pipeline(q, cuenta, createWriteStream(medio));
-      if (e.subido !== bytes) throw new Aviso('Se ha cortado.');
+      if (e.subido !== bytes) throw new Aviso('Transferencia interrumpida.');
       if (alPc) {
         const fin = await hueco(this.op.carpeta(), e.nombre);
         try { await rename(medio, fin).catch(() => copyFile(medio, fin)); } catch (x) { await unlink(fin).catch(() => {}); throw x; }   // en otro disco no se puede mover
@@ -277,7 +277,7 @@ export class Centro {
       await rm(medio, { force: true }).catch(() => {});
       const c = (x as NodeJS.ErrnoException).code;
       e.subida = 'fallo';
-      e.error = c === 'ENOSPC' ? 'No queda sitio en el ordenador.' : ['EACCES', 'EPERM'].includes(c ?? '') ? 'El ordenador no deja escribir en esa carpeta.' : 'Se ha cortado.';
+      e.error = c === 'ENOSPC' ? 'No hay espacio suficiente en el ordenador.' : ['EACCES', 'EPERM'].includes(c ?? '') ? 'El ordenador no tiene permiso para escribir en la carpeta de destino.' : 'Transferencia interrumpida.';
       if (alPc) alPc.estado = 'fallo';
       if (e.oculto) this.envios.delete(e.id);
       throw new Aviso(e.error, c === 'ENOSPC' ? 507 : 400);
@@ -287,7 +287,7 @@ export class Centro {
   /** Solo se sirve lo que uno ha mandado o le han mandado */
   private suyo(s: Socio, id: string) {
     const e = this.envios.get(id), d = e?.destinos.get(s.id);
-    if (!e?.ruta || e.subida !== 'lista' || (e.de !== s.id && (!d || d.oculto))) throw new Aviso('Ese archivo ya no está.', 404);
+    if (!e?.ruta || e.subida !== 'lista' || (e.de !== s.id && (!d || d.oculto))) throw new Aviso('El archivo ya no está disponible.', 404);
     return { e, d, ruta: e.ruta };
   }
   private async servir(s: Socio, id: string, ver: boolean, q: IncomingMessage, r: ServerResponse) {
@@ -322,7 +322,7 @@ export class Centro {
       z.addFile(e.ruta!, n, { compress: false });
       dentro.push({ e, d: e.destinos.get(s.id)!, a: 0, total: bytes });
     }
-    if (!dentro.length) throw new Aviso('No hay nada pendiente.', 404);
+    if (!dentro.length) throw new Aviso('No hay archivos pendientes.', 404);
     const total = await new Promise<number>(ok => z.end({ forceZip64Format: false, comment: '' }, ((n: number) => ok(n)) as () => void));
     const f = new Date(), dos = (n: number) => String(n).padStart(2, '0');
     r.writeHead(200, { 'Content-Type': 'application/zip', ...(total > 0 && { 'Content-Length': total }),

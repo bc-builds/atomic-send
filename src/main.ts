@@ -5,6 +5,7 @@ import { hostname } from 'node:os';
 import { extname, join, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Aviso, Centro, codigoNuevo, hueco, nombreSeguro, PC } from './centro';
+import { novedad } from './novedad';
 import { redes } from './red';
 
 const UI = join(__dirname, 'ui');
@@ -40,9 +41,13 @@ function codigo(): string {
 const PREFIJO = 'atomic-send-paso-';
 const temporal = () => join(app.getPath('temp'), PREFIJO + process.pid);
 
+let ultima: { version: string; url: string } | null = null;
 const acciones: Record<string, (...d: any[]) => unknown> = {
   situacion: () => ({ carpeta: carpeta(), codigo: centro.codigo, puerto: centro.puerto, redes: redes() }),
   vista: () => centro.vista(PC),
+  version: () => app.getVersion(),
+  async novedad() { const n = await novedad(); ultima = n ?? ultima; return n && { version: n.version }; },
+  descargar() { if (ultima) void shell.openExternal(ultima.url); },
   enviar: (ruta: string, para: string[]) => centro.enviar(ruta, para),
   async pegado(nombre: string, datos: Uint8Array, para: string[]) {
     const r = await hueco(temporal(), nombreSeguro(nombre || 'pegado.png'));
@@ -51,13 +56,13 @@ const acciones: Record<string, (...d: any[]) => unknown> = {
   },
   quitar: (id: string) => centro.quitar(PC, id),
   async abrir(id: string) {
-    if (!centro.vista(PC).envios.find(e => e.id === id)?.abrible) throw new Aviso('Esto ábrelo tú desde la carpeta.');
+    if (!centro.vista(PC).envios.find(e => e.id === id)?.abrible) throw new Aviso('Por seguridad, abre este tipo de archivo desde la carpeta.');
     const e = await shell.openPath(centro.ruta(id));
-    if (e) throw new Aviso('No puedo abrirlo. ¿Sigue donde estaba?');
+    if (e) throw new Aviso('No se ha podido abrir. Comprueba que el archivo no se ha movido.');
   },
   ensenar: (id: string) => shell.showItemInFolder(centro.ruta(id)),
   async cambiarCarpeta() {
-    const r = await dialog.showOpenDialog(ventana!, { title: 'Dónde guardar lo que te manden', defaultPath: carpeta(), properties: ['openDirectory', 'createDirectory'] });
+    const r = await dialog.showOpenDialog(ventana!, { title: 'Carpeta para los archivos recibidos', defaultPath: carpeta(), properties: ['openDirectory', 'createDirectory'] });
     if (r.canceled) return null;
     apuntar({ carpeta: r.filePaths[0] });
     return r.filePaths[0];
@@ -70,7 +75,7 @@ ipcMain.handle('pedir', async (ev, que: string, ...datos: unknown[]) => {
     if (e instanceof Aviso) return { error: e.message };
     console.error(que, e);
     const c = (e as NodeJS.ErrnoException).code;
-    return { error: c === 'ENOSPC' ? 'No queda sitio en el disco.' : c === 'ENOENT' ? 'El archivo ya no está donde estaba.' : 'Algo ha fallado.' };
+    return { error: c === 'ENOSPC' ? 'No hay espacio suficiente en el disco.' : c === 'ENOENT' ? 'El archivo se ha movido o eliminado.' : 'Se ha producido un error.' };
   }
 });
 
@@ -105,7 +110,7 @@ if (unica) void app.whenReady().then(async () => {
   });
   centro = new Centro({ ui: UI, temporal: temporal(), carpeta, nombre: hostname().replace(/\.local$/, '').slice(0, 24) || 'Ordenador',
     alCambiar: v => { ventana?.webContents.send('vista', v); vigilarSueno(); }, alRecibir: recibido }, codigo());
-  try { await centro.arrancar(Number(process.env.ATOMIC_SEND_PUERTO) || undefined); } catch (e) { dialog.showErrorBox('Atomic Send', 'No puedo abrir la conexión: ' + (e as Error).message); app.quit(); return; }
+  try { await centro.arrancar(Number(process.env.ATOMIC_SEND_PUERTO) || undefined); } catch (e) { dialog.showErrorBox('Atomic Send', 'No se ha podido iniciar la conexión: ' + (e as Error).message); app.quit(); return; }
 
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }]) : null);
   ventana = new BrowserWindow({ width: 1240, height: 860, minWidth: 420, minHeight: 560, backgroundColor: '#000000', title: 'Atomic Send',
@@ -115,7 +120,7 @@ if (unica) void app.whenReady().then(async () => {
   ventana.webContents.on('will-navigate', e => e.preventDefault());
   void ventana.loadURL('app://ui/index.html');
   ventana.on('close', e => {
-    if (centro.ocupado && dialog.showMessageBoxSync(ventana!, { type: 'warning', message: 'Aún se está pasando algo. Si cierras, se corta.', buttons: ['Seguir', 'Cerrar igualmente'], defaultId: 0, cancelId: 0 }) === 0) e.preventDefault();
+    if (centro.ocupado && dialog.showMessageBoxSync(ventana!, { type: 'warning', message: 'Hay una transferencia en curso. Si cierras la aplicación, se interrumpirá.', buttons: ['Continuar', 'Cerrar de todos modos'], defaultId: 0, cancelId: 0 }) === 0) e.preventDefault();
   });
   ventana.on('closed', () => { ventana = null; app.quit(); });
 });

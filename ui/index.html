@@ -16,30 +16,31 @@
 <div id="tirador" hidden></div>
 <main>
   <p class="lema"><img src="logo.svg" alt="" width="56" height="56"><span class="banda">atomic send_</span></p>
-  <h1><span class="banda">Pasa<br>archivos</span><span class="cursor" aria-hidden="true"></span></h1>
+  <h1><span class="banda">Envía<br>archivos</span><span class="cursor" aria-hidden="true"></span></h1>
   <div class="caja">
+    <div id="novedad" role="status" hidden><p></p><button type="button" class="accion descargar">Descargar</button></div>
     <p class="intro"><span class="banda" id="intro"></span></p>
 
     <form id="entrar" hidden>
-      <button type="button" class="lleno" id="escanear" hidden>Escanear el QR del ordenador</button>
+      <button type="button" class="lleno" id="escanear" hidden>Escanear código QR</button>
       <div id="aMano" hidden>
-        <label for="direccionPc"><span class="banda">O escribe la dirección</span></label>
+        <label for="direccionPc"><span class="banda">O introduce la dirección</span></label>
         <input id="direccionPc" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="192.168.1.5:8770">
       </div>
-      <label for="codigo"><span class="banda">El código que sale en el ordenador</span></label>
+      <label for="codigo"><span class="banda">Código que muestra el ordenador</span></label>
       <div class="fila">
         <input id="codigo" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="11" placeholder="XXXX-XXXX" required>
-        <button class="lleno">Entrar</button>
+        <button class="lleno">Conectar</button>
       </div>
     </form>
 
     <details id="conectar" open hidden>
-      <summary>Conectar un aparato</summary>
+      <summary>Conectar un dispositivo</summary>
       <div class="panel">
-        <div id="qr" role="img" aria-label="Código QR para conectar un aparato"></div>
+        <div id="qr" role="img" aria-label="Código QR para conectar un dispositivo"></div>
         <div>
-          <h2>Escanéalo con el móvil</h2>
-          <p class="pequeno">Con la cámara o con la app de Android. O abre esto en el navegador de otro ordenador, móvil o tele:</p>
+          <h2>Escanea el código con el móvil</h2>
+          <p class="pequeno">Usa la cámara o la app de Android. También puedes abrir esta dirección en el navegador de cualquier dispositivo:</p>
           <p class="dato" id="direccion"></p>
           <p class="pequeno">Código</p>
           <p class="dato" id="codigoPc"></p>
@@ -47,8 +48,8 @@
         <div class="extra">
           <label for="red" id="etiquetaRed">Red</label>
           <select id="red"></select>
-          <p class="pequeno">¿No abre? Los dos tienen que estar en la misma wifi. Si Windows pregunta por el cortafuegos, dale a Permitir.</p>
-          <button type="button" class="accion" id="cambiarCodigo">Cambiar código y echar a todos</button>
+          <p class="pequeno">Si no se abre, comprueba que ambos dispositivos están en la misma red wifi. Si Windows muestra un aviso del cortafuegos, selecciona Permitir.</p>
+          <button type="button" class="accion" id="cambiarCodigo">Cambiar código y desconectar todos</button>
         </div>
       </div>
     </details>
@@ -57,36 +58,41 @@
       <div id="pendientes" class="panel" hidden>
         <h2></h2>
         <p class="pequeno"></p>
-        <div class="grupo"><button type="button" class="inversa" id="mandarPendientes">Mandar ↑</button><button type="button" id="descartar">Descartar</button></div>
+        <div class="grupo"><button type="button" class="inversa" id="mandarPendientes">Enviar ↑</button><button type="button" id="descartar">Descartar</button></div>
       </div>
       <fieldset>
-        <legend><span class="banda">Mandar a</span></legend>
+        <legend><span class="banda">Enviar a</span></legend>
         <div id="aparatos" class="opciones"></div>
-        <p id="nadie" hidden><span class="banda">Nadie conectado todavía.</span></p>
+        <p id="nadie" hidden><span class="banda">No hay dispositivos conectados.</span></p>
       </fieldset>
-      <button id="elegir" class="lleno">Elegir archivos ↑</button>
+      <button id="elegir" class="lleno">Seleccionar archivos ↑</button>
       <input id="archivos" type="file" multiple hidden>
     </div>
     <div id="aviso" role="alert" hidden></div>
     <p class="pie" id="carpeta" hidden><span class="banda"></span><button type="button" class="accion" id="cambiar">Cambiar carpeta</button></p>
     <details class="pie" id="mio" hidden>
       <summary></summary>
-      <form class="fila"><input id="nombre" type="text" maxlength="24" aria-label="Nombre de este aparato" autocomplete="off" required><button class="lleno">Guardar</button></form>
+      <form class="fila"><input id="nombre" type="text" maxlength="24" aria-label="Nombre de este dispositivo" autocomplete="off" required><button class="lleno">Guardar</button></form>
     </details>
     <div class="pie" id="ajustesApp" hidden>
-      <label class="marca"><input type="checkbox" id="solo"><span>Guardar solo lo que me manden</span></label>
-      <p><span class="banda">Fotos y vídeos van a la galería. Lo demás, a Descargas/Atomic Send.</span></p>
+      <label class="marca"><input type="checkbox" id="solo"><span>Guardar automáticamente lo que reciba</span></label>
+      <p><span class="banda">Las fotos y los vídeos se guardan en la galería. El resto, en Descargas/Atomic Send.</span></p>
       <button type="button" class="accion" id="salir">Cambiar de ordenador</button>
     </div>
   </div>
   <div id="barra" hidden>
     <a class="boton lleno" id="todo" download hidden></a>
-    <button type="button" class="accion" id="limpiar">Quitar lo terminado</button>
+    <button type="button" class="accion" id="limpiar">Quitar completados</button>
   </div>
   <section id="envios" class="casillas" aria-label="Archivos"></section>
+  <footer id="acerca" hidden>
+    <span class="banda" id="version"></span>
+    <button type="button" class="accion" id="buscar">Buscar actualizaciones</button>
+    <span class="banda" id="resultado" role="status"></span>
+  </footer>
 </main>
 <dialog id="visor"><div></div><p class="pequeno"></p><button type="button">Cerrar</button></dialog>
-<div id="soltar" hidden aria-hidden="true"><span>Suéltalo</span></div>
+<div id="soltar" hidden aria-hidden="true"><span>Suelta aquí</span></div>
 <script src="app.js"></script>
 </body>
 </html>

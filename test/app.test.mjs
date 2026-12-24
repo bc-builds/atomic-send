@@ -27,8 +27,8 @@ async function abrir(estado) {
   await p.addInitScript(e => {
     window.pedidos = [];
     window.contesta = {};
-    window.Nativo = { pedir(n, que, d) { d = JSON.parse(d); if (que !== 'estado') pedidos.push([que, d]); setTimeout(() => responder(n, que === 'estado' ? { datos: e } : contesta[que] ?? { datos: null })); } };
-  }, { host: '', dentro: false, conectado: false, solo: true, nombre: 'Pixel', vista: null, guardados: [], pendientes: [], ...estado });
+    window.Nativo = { pedir(n, que, d) { d = JSON.parse(d); if (!/^(estado|novedad)$/.test(que)) pedidos.push([que, d]); setTimeout(() => responder(n, que === 'estado' ? { datos: e } : contesta[que] ?? { datos: null })); } };
+  }, { version: '0.2.0', host: '', dentro: false, conectado: false, solo: true, nombre: 'Pixel', vista: null, guardados: [], pendientes: [], ...estado });
   await p.goto(`http://127.0.0.1:${web.address().port}/`);
   return p;
 }
@@ -42,9 +42,9 @@ test('entrar con el QR o a mano', async () => {
   await foto(p, 'a1-entrar');
   await p.click('#escanear');
   assert.deepEqual(await pedidos(p), [['escanear', {}]]);
-  await p.evaluate(() => { contesta.entrar = { error: 'Ese código no es. Míralo en el ordenador.' }; });
+  await p.evaluate(() => { contesta.entrar = { error: 'Código incorrecto. Míralo en el ordenador.' }; });
   await p.fill('#direccionPc', '192.168.1.5:8770'); await p.fill('#codigo', 'malo'); await p.click('#entrar .fila button');
-  await p.getByText('Ese código no es').waitFor();
+  await p.getByText('Código incorrecto').waitFor();
   assert.ok(await p.isVisible('#entrar'));
   await p.evaluate(() => { contesta = {}; });
   await pedidos(p);
@@ -70,7 +70,7 @@ test('recibir, guardar y abrir', async () => {
   await p.getByText('Sin conexión').waitFor();
   await recibir(p, 'conexion', true);
   await p.waitForSelector('#aviso', { state: 'hidden' });
-  await recibir(p, 'fuera', 'El código ha cambiado. Míralo en el ordenador.');
+  await recibir(p, 'fuera', 'El código de acceso ha cambiado. Míralo en el ordenador.');
   await p.waitForSelector('#escanear:visible');
   assert.equal(await p.locator('.casilla').count(), 0);
 });
@@ -97,11 +97,19 @@ test('compartir desde otra app', async () => {
   assert.deepEqual(await pedidos(p), [['elegir', {}], ['mandar', { para: ['tab'] }]]);
   // sin conectar: espera, y sale al entrar
   p = await abrir({ pendientes: uno });
-  await p.getByText('Conéctate a tu ordenador y lo mando').waitFor();
+  await p.getByText('Conéctate al ordenador para enviar').waitFor();
   await recibir(p, 'qr', 'http://192.168.1.5:8770/#ABCD2345');
   await p.waitForSelector('#dentro:visible');
   await recibir(p, 'vista', vista([PC]));
   assert.deepEqual((await pedidos(p)).at(-1), ['mandar', { para: ['pc'] }]);
+});
+
+test('buscar actualizaciones contesta siempre', async () => {
+  const p = await abrir({});
+  await p.getByText('Atomic Send 0.2.0').waitFor();
+  await p.click('#buscar');
+  await p.getByText('Tienes la última versión.').waitFor();
+  assert.ok(await p.isHidden('#novedad'));
 });
 
 test('sin errores en la consola', () => assert.deepEqual(errores, []));

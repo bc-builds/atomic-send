@@ -1,5 +1,6 @@
 // Abre la app de verdad y dos móviles simulados. En Linux sin pantalla: xvfb-run npm test
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,10 +9,13 @@ import { _electron, chromium, devices } from 'playwright-core';
 
 const base = mkdtempSync(join(tmpdir(), 'recorrido-')), carpeta = join(base, 'llega'), FOTOS = process.env.FOTOS;
 if (FOTOS) mkdirSync(FOTOS, { recursive: true });
-const app = await _electron.launch({ args: ['.', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : [])], env: { ...process.env, ATOMIC_SEND_DATOS: join(base, 'datos'), ATOMIC_SEND_CARPETA: carpeta, ATOMIC_SEND_PUERTO: '8790' } });
+// hace de GitHub: la app tiene que avisar de esta versión
+const github = createServer((q, r) => r.end(JSON.stringify({ tag_name: 'v9.0.0', assets: [{ name: 'Atomic-Send-9.0.0.exe', browser_download_url: 'https://github.com/bc-builds/atomic-send/releases/download/v9.0.0/Atomic-Send-9.0.0.exe' }] })));
+await new Promise(ok => github.listen(0, '127.0.0.1', ok));
+const app = await _electron.launch({ args: ['.', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : [])], env: { ...process.env, ATOMIC_SEND_DATOS: join(base, 'datos'), ATOMIC_SEND_CARPETA: carpeta, ATOMIC_SEND_PUERTO: '8790', ATOMIC_SEND_API: `http://127.0.0.1:${github.address().port}` } });
 const pc = await app.firstWindow();
 const nav = await chromium.launch({ executablePath: process.env.CHROMIUM ?? (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined) });
-after(async () => { await nav.close(); await app.close(); });
+after(async () => { await nav.close(); await app.close(); github.close(); });
 pc.setDefaultTimeout(8000);
 const errores = [];
 const vigilar = (p, n) => { p.on('pageerror', e => errores.push(n + ': ' + e)); p.on('console', m => m.type() === 'error' && errores.push(n + ': ' + m.text())); };
@@ -44,7 +48,7 @@ test('entrar por el QR y a mano', async () => {
   dos = await movil('Pixel 7', '');
   await foto(dos, '2-movil-codigo');
   await dos.fill('#codigo', 'MALO-MALO'); await dos.click('#entrar .fila button');
-  await dos.getByText('Ese código no es').waitFor();
+  await dos.getByText('Código incorrecto').waitFor();
   await dos.fill('#codigo', cod.toLowerCase()); await dos.click('#entrar .fila button');
   await dos.locator('#aparatos label').nth(1).waitFor();
   await pc.locator('#aparatos label').nth(1).waitFor();
@@ -71,7 +75,7 @@ test('del ordenador a los dos', async () => {
   const [baja] = await Promise.all([dos.waitForEvent('download'), casilla(dos, 'montaña').getByText('Guardar').click()]);
   assert.equal(baja.suggestedFilename(), 'montaña.png');
   assert.deepEqual(readFileSync(await baja.path()), readFileSync(img));
-  await casilla(pc, 'falta que lo guarde iPhone').first().waitFor();
+  await casilla(pc, 'pendiente de guardar en iPhone').first().waitFor();
   const [zip] = await Promise.all([uno.waitForEvent('download'), uno.click('#todo')]);
   assert.match(zip.suggestedFilename(), /^Atomic Send .*\.zip$/);
   await casilla(pc, 'entregado a iPhone, Android').waitFor();
@@ -90,9 +94,27 @@ test('entre móviles, renombrar, volver y echar', async () => {
   await casilla(uno, 'nota.txt').waitFor();
   assert.equal(await pc.locator('#aparatos label').count(), 2, 'al volver es el mismo aparato');
   await pc.click('#conectar summary'); await pc.click('#cambiarCodigo');
-  await uno.getByText('El código ha cambiado').waitFor();
+  await uno.getByText('El código de acceso ha cambiado').waitFor();
   assert.ok(await uno.locator('#entrar').isVisible());
   await pc.locator('#nadie').waitFor();
+});
+
+test('avisa de la versión nueva y abre su descarga', async () => {
+  await pc.getByText('Versión 9.0.0 disponible').waitFor();
+  await app.evaluate(({ shell }) => { shell.openExternal = async u => { globalThis.abierto = u; }; });
+  await pc.click('#buscar');
+  await pc.getByText('La versión 9.0.0 está disponible.').waitFor();
+  github.removeAllListeners('request').on('request', (q, r) => r.end(JSON.stringify({ tag_name: 'v0.0.1', assets: [] })));
+  await pc.click('#buscar');
+  await pc.getByText('Tienes la última versión.').waitFor();
+  github.removeAllListeners('request').on('request', (q, r) => { r.statusCode = 404; r.end('{}'); });
+  await pc.click('#buscar');
+  await pc.getByText('No hay ninguna versión publicada.').waitFor();
+  await pc.screenshot({ path: `${process.env.FOTOS ?? 'salida'}/7-actualizar.png`, fullPage: true });
+  await pc.click('#novedad button');
+  await pc.waitForTimeout(300);
+  assert.equal(await app.evaluate(() => globalThis.abierto), 'https://github.com/bc-builds/atomic-send/releases/download/v9.0.0/Atomic-Send-9.0.0.exe');
+  assert.ok(await uno.isHidden('#novedad'), 'en el navegador del móvil no sale');
 });
 
 test('sin errores en la consola', () => assert.deepEqual(errores.filter(e => !/403/.test(e)), []));
