@@ -1,7 +1,7 @@
 // Abre la app de verdad y dos móviles simulados. En Linux sin pantalla: xvfb-run npm test
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
@@ -9,10 +9,8 @@ import { _electron, chromium, devices } from 'playwright-core';
 
 const base = mkdtempSync(join(tmpdir(), 'recorrido-')), carpeta = join(base, 'llega'), FOTOS = process.env.FOTOS;
 if (FOTOS) mkdirSync(FOTOS, { recursive: true });
-// hace de Atomic Player: apunta lo que le llega
-const player = join(base, 'player');
-writeFileSync(player, `#!/bin/sh\nprintf %s "$1" > "${player}.txt"\n`);
-chmodSync(player, 0o755);
+// hace de Atomic Player el propio Node: ejecuta lo que le pasen, así que el audio de la prueba apunta su propia ruta
+const player = process.execPath, llega = join(base, 'player.txt');
 // hace de GitHub: la app tiene que avisar de esta versión
 const github = createServer((q, r) => r.end(JSON.stringify({ tag_name: 'v9.0.0', assets: [{ name: 'Atomic-Send-9.0.0.exe', browser_download_url: 'https://github.com/bc-builds/atomic-send/releases/download/v9.0.0/Atomic-Send-9.0.0.exe' }] })));
 await new Promise(ok => github.listen(0, '127.0.0.1', ok));
@@ -70,13 +68,13 @@ test('del móvil solo al ordenador', async () => {
 
 test('los vídeos y audios se abren en Atomic Player', async () => {
   assert.equal(await casilla(pc, 'montaña').getByText('en Player').count(), 0);
-  writeFileSync(join(base, 'peli.mkv'), 'x'); writeFileSync(join(base, 'tema.mp3'), 'x');
+  writeFileSync(join(base, 'peli.mkv'), 'x'); writeFileSync(join(base, 'tema.mp3'), `require('fs').writeFileSync(${JSON.stringify(llega)}, process.argv[1])`);
   await uno.setInputFiles('#archivos', [join(base, 'peli.mkv'), join(base, 'tema.mp3')]);
   await casilla(pc, 'peli').getByText('Ver en Player').waitFor();
   await casilla(pc, 'tema').getByText('Oír en Player').click();
-  while (!existsSync(player + '.txt')) await new Promise(r => setTimeout(r, 50));
+  for (let i = 0; i < 100 && !existsSync(llega); i++) await new Promise(r => setTimeout(r, 100));
   await new Promise(r => setTimeout(r, 200));
-  assert.equal(readFileSync(player + '.txt', 'utf8'), join(carpeta, 'tema.mp3'));
+  assert.equal(readFileSync(llega, 'utf8'), join(carpeta, 'tema.mp3'));
   for (const n of ['peli', 'tema']) await casilla(pc, n).getByText('Quitar').click();
 });
 
