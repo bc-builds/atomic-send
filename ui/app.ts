@@ -41,6 +41,8 @@ interface Casilla { raiz: HTMLElement; pct: HTMLElement; estado: HTMLElement; li
 const casillas = new Map<string, Casilla>();
 const boton = (texto: string, f: () => unknown) => { const b = crear('button', 'accion', texto); b.type = 'button'; b.onclick = async () => { try { avisar(); await f(); } catch (e) { fallo(e); } }; return b; };
 const quitar = (id: string) => pc ? pc.quitar(id) : app ? app.quitar(id) : web!.quitar(id, !!vista?.envios.some(e => e.id === id && e.mio && e.subida === 'pasando'));
+let player = false;   // si está Atomic Player en este aparato
+const VIDEO = /\.(mp4|mkv|webm|mov|m4v|avi|wmv|flv|mpe?g|m2ts|mts|ogv|3gp)$/i, AUDIO = /\.(mp3|m4a|wav|flac|ogg|oga|opus|aac|wma|aiff?|m4b|mka|amr)$/i;
 let guardados = new Set<string>();   // en la app: lo que ya está en este móvil y se puede abrir
 
 function lectura(e: Envio): { texto: string; parte: number | null; fin: boolean } {
@@ -77,12 +79,12 @@ function pintarEnvio(e: Envio): HTMLElement {
 
   const listo = e.subida === 'lista', baja = !pc && !e.mio && listo;
   const aqui = guardados.has(e.id);
-  const clave = [aqui, listo, baja, l.fin, e.visible, e.abrible, e.subida].join();
+  const clave = [player, aqui, listo, baja, l.fin, e.visible, e.abrible, e.subida].join();
   if (clave !== c.botones) {   // no se tocan mientras nada cambia: así no se pierde el foco
     c.botones = clave;
     const b: HTMLElement[] = [];
     if (app && baja) {
-      if (aqui) b.push(boton('Abrir', () => app!.pedir('abrir', { id: e.id })));
+      if (aqui) { b.push(boton('Abrir', () => app!.pedir('abrir', { id: e.id }))); if (player && (VIDEO.test(e.nombre) || AUDIO.test(e.nombre))) b.push(boton(AUDIO.test(e.nombre) ? 'Oír en Player' : 'Ver en Player', () => app!.pedir('enPlayer', { id: e.id }))); }
       else { const g = boton(l.fin ? 'Guardar de nuevo' : 'Guardar ↓', () => app!.pedir('guardar', { id: e.id })); if (!l.fin) g.classList.add('inversa'); b.push(g); }
     } else if (baja) {
       const a = crear('a', 'boton accion' + (l.fin ? '' : ' inversa'), l.fin ? 'Guardar de nuevo' : 'Guardar ↓');
@@ -92,6 +94,7 @@ function pintarEnvio(e: Envio): HTMLElement {
     }
     if (pc && listo) {
       if (e.abrible) b.push(boton('Abrir', () => pc.abrir(e.id)));
+      if (player && (VIDEO.test(e.nombre) || AUDIO.test(e.nombre))) b.push(boton(AUDIO.test(e.nombre) ? 'Oír en Player' : 'Ver en Player', () => pc.enPlayer(e.id)));
       b.push(boton('Ver en carpeta', () => pc.ensenar(e.id)));
     }
     b.push(boton(e.subida === 'pasando' ? 'Cancelar' : 'Quitar', () => quitar(e.id)));
@@ -285,7 +288,7 @@ if (pc) {
   $('intro').textContent = 'Fotos, vídeos y archivos entre todos tus dispositivos, por tu red wifi. Nada se sube a internet.';
   pc.alCambiar(pintar);
   void pc.version().then(v => vigilarNovedad(v, () => pc.novedad(), () => pc.descargar()));
-  const mirar = () => pc.situacion().then(pintarSitio, fallo);
+  const mirar = () => pc.situacion().then(s => { if (player !== s.player) { player = s.player; if (vista) pintar(vista); } pintarSitio(s); }, fallo);
   void mirar();
   setInterval(mirar, 5000);   // por si cambias de wifi
   $('red').onchange = pintarQr;
@@ -303,7 +306,7 @@ if (pc) {
   $('descartar').onclick = () => { pendientes = []; pintarPendientes(); app!.pedir('descartar').catch(fallo); };
   app.pedir<EstadoApp>('estado').then(e => {
     vigilarNovedad(e.version, () => app!.pedir('novedad'), () => app!.pedir('descargar'));
-    guardados = new Set(e.guardados); pendientes = e.pendientes; compartido = pendientes.length > 0;
+    player = e.player; guardados = new Set(e.guardados); pendientes = e.pendientes; compartido = pendientes.length > 0;
     $<HTMLInputElement>('solo').checked = e.solo;
     $<HTMLInputElement>('nombre').value = e.nombre;
     $<HTMLInputElement>('direccionPc').value = e.host;

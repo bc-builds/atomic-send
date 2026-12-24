@@ -150,7 +150,7 @@ class MainActivity : Activity() {
             val d = JSONObject(datos)
             responder(n) {
                 when (que) {
-                    "estado" -> JSONObject().put("version", BuildConfig.VERSION_NAME).put("host", Enlace.host).put("dentro", Enlace.dentro).put("conectado", Enlace.conectado).put("solo", Enlace.solo)
+                    "estado" -> JSONObject().put("version", BuildConfig.VERSION_NAME).put("player", packageManager.getLaunchIntentForPackage(PLAYER) != null).put("host", Enlace.host).put("dentro", Enlace.dentro).put("conectado", Enlace.conectado).put("solo", Enlace.solo)
                         .put("nombre", Enlace.nombre).put("vista", Enlace.vista ?: JSONObject.NULL).put("guardados", Enlace.ids()).put("pendientes", lista())
                     "entrar" -> { Enlace.entrar(d.getString("direccion"), d.getString("codigo")); null }
                     "novedad" -> Novedad.buscar()
@@ -163,6 +163,7 @@ class MainActivity : Activity() {
                     "quitar" -> { Enlace.quitar(d.getString("id")); null }
                     "guardar" -> { Enlace.guardar(d.getString("id"), true); null }
                     "abrir" -> { ver(d.getString("id")); null }
+                    "enPlayer" -> { ver(d.getString("id"), PLAYER); null }
                     "mandar" -> {
                         val para = d.getJSONArray("para").let { p -> (0 until p.length()).map(p::getString) }
                         synchronized(pendientes) { pendientes.toList().also { pendientes.clear() } }.forEach { Enlace.subir(it, para) }
@@ -204,16 +205,17 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun ver(id: String) {
+    private fun ver(id: String, con: String? = null) {
         val uri = Enlace.guardados[id] ?: throw Aviso("El archivo ya no está disponible.")
         try {
-            startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, contentResolver.getType(uri) ?: "*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, contentResolver.getType(uri) ?: "*/*").setPackage(con).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
         } catch (e: ActivityNotFoundException) {
             throw Aviso("No hay ninguna aplicación que pueda abrir este archivo.")
         }
     }
 
     companion object {
+        private const val PLAYER = "app.atomicplayer"
         private const val ELEGIR = 2
         private const val ESCANEAR = 3
         private const val ORIGEN = "https://atomicsend.invalid"

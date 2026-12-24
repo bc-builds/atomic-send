@@ -9,6 +9,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
+    <!-- Para saber si está Atomic Player -->
+    <queries>
+        <package android:name="app.atomicplayer" />
+    </queries>
+
     <!-- usesCleartextTraffic: el ordenador habla http dentro de tu wifi. Solo Enlace.kt usa la red; la interfaz no puede -->
     <application
         android:allowBackup="false"

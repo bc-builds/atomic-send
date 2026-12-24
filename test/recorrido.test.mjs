@@ -1,7 +1,7 @@
 // Abre la app de verdad y dos móviles simulados. En Linux sin pantalla: xvfb-run npm test
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
@@ -9,10 +9,14 @@ import { _electron, chromium, devices } from 'playwright-core';
 
 const base = mkdtempSync(join(tmpdir(), 'recorrido-')), carpeta = join(base, 'llega'), FOTOS = process.env.FOTOS;
 if (FOTOS) mkdirSync(FOTOS, { recursive: true });
+// hace de Atomic Player: apunta lo que le llega
+const player = join(base, 'player');
+writeFileSync(player, `#!/bin/sh\nprintf %s "$1" > "${player}.txt"\n`);
+chmodSync(player, 0o755);
 // hace de GitHub: la app tiene que avisar de esta versión
 const github = createServer((q, r) => r.end(JSON.stringify({ tag_name: 'v9.0.0', assets: [{ name: 'Atomic-Send-9.0.0.exe', browser_download_url: 'https://github.com/bc-builds/atomic-send/releases/download/v9.0.0/Atomic-Send-9.0.0.exe' }] })));
 await new Promise(ok => github.listen(0, '127.0.0.1', ok));
-const app = await _electron.launch({ args: ['.', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : [])], env: { ...process.env, ATOMIC_SEND_DATOS: join(base, 'datos'), ATOMIC_SEND_CARPETA: carpeta, ATOMIC_SEND_PUERTO: '8790', ATOMIC_SEND_API: `http://127.0.0.1:${github.address().port}` } });
+const app = await _electron.launch({ args: ['.', ...(process.getuid?.() === 0 ? ['--no-sandbox'] : [])], env: { ...process.env, ATOMIC_PLAYER_EXE: player, ATOMIC_SEND_DATOS: join(base, 'datos'), ATOMIC_SEND_CARPETA: carpeta, ATOMIC_SEND_PUERTO: '8790', ATOMIC_SEND_API: `http://127.0.0.1:${github.address().port}` } });
 const pc = await app.firstWindow();
 const nav = await chromium.launch({ executablePath: process.env.CHROMIUM ?? (existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined) });
 after(async () => { await nav.close(); await app.close(); github.close(); });
@@ -62,6 +66,18 @@ test('del móvil solo al ordenador', async () => {
   await casilla(pc, 'de iPhone').locator('.trama').waitFor();
   assert.deepEqual(readFileSync(join(carpeta, 'montaña.png')), readFileSync(img));
   assert.equal(await dos.locator('.casilla').count(), 0);
+});
+
+test('los vídeos y audios se abren en Atomic Player', async () => {
+  assert.equal(await casilla(pc, 'montaña').getByText('en Player').count(), 0);
+  writeFileSync(join(base, 'peli.mkv'), 'x'); writeFileSync(join(base, 'tema.mp3'), 'x');
+  await uno.setInputFiles('#archivos', [join(base, 'peli.mkv'), join(base, 'tema.mp3')]);
+  await casilla(pc, 'peli').getByText('Ver en Player').waitFor();
+  await casilla(pc, 'tema').getByText('Oír en Player').click();
+  while (!existsSync(player + '.txt')) await new Promise(r => setTimeout(r, 50));
+  await new Promise(r => setTimeout(r, 200));
+  assert.equal(readFileSync(player + '.txt', 'utf8'), join(carpeta, 'tema.mp3'));
+  for (const n of ['peli', 'tema']) await casilla(pc, n).getByText('Quitar').click();
 });
 
 test('del ordenador a los dos', async () => {

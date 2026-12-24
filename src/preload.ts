@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('ordenador', {
   descargar: () => pedir('descargar'),
   quitar: (id: string) => pedir('quitar', id),
   abrir: (id: string) => pedir('abrir', id),
+  enPlayer: (id: string) => pedir('enPlayer', id),
   ensenar: (id: string) => pedir('ensenar', id),
   cambiarCarpeta: () => pedir('cambiarCarpeta'),
   cambiarCodigo: () => pedir('cambiarCodigo'),

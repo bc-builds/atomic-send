@@ -54,6 +54,16 @@ test('entrar con el QR o a mano', async () => {
   assert.ok(await p.isHidden('#aviso'));
 });
 
+test('con Atomic Player, un botón para abrirlo ahí', async () => {
+  const datos = { dentro: true, conectado: true, vista: vista([PC], [envio('1', 'peli.mp4', 'hecho'), envio('2', 'foto.png', 'hecho')]), guardados: ['1', '2'] };
+  const sin = await abrir(datos);
+  await sin.locator('.casilla', { hasText: 'peli' }).getByText('Abrir').waitFor();
+  assert.equal(await sin.getByText('Ver en Player').count(), 0);
+  const p = await abrir({ ...datos, player: true });
+  await p.getByText('Ver en Player').click();   // solo uno: la foto no lo lleva
+  assert.deepEqual(await pedidos(p), [['enPlayer', { id: '1' }]]);
+});
+
 test('recibir, guardar y abrir', async () => {
   const p = await abrir({ dentro: true, conectado: true, vista: vista([PC], [envio('1', 'playa.png', 'hecho'), envio('2', 'apuntes.pdf', 'esperando')]), guardados: ['1'] });
   await p.locator('.casilla', { hasText: 'playa' }).getByText('Abrir').click();

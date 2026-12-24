@@ -1,7 +1,7 @@
 // Lo que la interfaz le pide al aparato. En el ordenador responde Electron (src/preload.ts); en el móvil, el centro por la wifi.
 import type { Vista, Red } from '../src/tipos';
 
-export interface Situacion { carpeta: string; codigo: string; puerto: number; redes: Red[] }
+export interface Situacion { carpeta: string; codigo: string; puerto: number; redes: Red[]; /** Está Atomic Player */ player: boolean }
 export interface Ordenador {
   situacion(): Promise<Situacion>;
   alCambiar(f: (v: Vista) => void): void;
@@ -11,6 +11,7 @@ export interface Ordenador {
   descargar(): Promise<void>;
   quitar(id: string): Promise<void>;
   abrir(id: string): Promise<void>;
+  enPlayer(id: string): Promise<void>;
   ensenar(id: string): Promise<void>;
   cambiarCarpeta(): Promise<string | null>;
   cambiarCodigo(): Promise<string>;
@@ -87,7 +88,7 @@ export class Web implements Cliente {
 
 // ---- la app de Android: responde Kotlin (MainActivity.kt) y quien habla con el ordenador es Enlace.kt ----
 export interface Pendiente { nombre: string; bytes: number }
-export interface EstadoApp { version: string; host: string; dentro: boolean; conectado: boolean; solo: boolean; nombre: string; vista: Vista | null; guardados: string[]; pendientes: Pendiente[] }
+export interface EstadoApp { version: string; player: boolean; host: string; dentro: boolean; conectado: boolean; solo: boolean; nombre: string; vista: Vista | null; guardados: string[]; pendientes: Pendiente[] }
 interface Kotlin { pedir(n: number, que: string, datos: string): void }
 declare global { interface Window { Nativo?: Kotlin; responder?: unknown; recibir?: unknown } }
 export class App implements Cliente {

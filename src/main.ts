@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, Notification, powerSaveBlocker, protocol, shell } from 'electron';
+import { abrirEnPlayer, hayPlayer } from './player';
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
@@ -43,7 +44,7 @@ const temporal = () => join(app.getPath('temp'), PREFIJO + process.pid);
 
 let ultima: { version: string; url: string } | null = null;
 const acciones: Record<string, (...d: any[]) => unknown> = {
-  situacion: () => ({ carpeta: carpeta(), codigo: centro.codigo, puerto: centro.puerto, redes: redes() }),
+  situacion: () => ({ carpeta: carpeta(), codigo: centro.codigo, puerto: centro.puerto, redes: redes(), player: hayPlayer() }),
   vista: () => centro.vista(PC),
   version: () => app.getVersion(),
   async novedad() { const n = await novedad(); ultima = n ?? ultima; return n && { version: n.version }; },
@@ -60,6 +61,7 @@ const acciones: Record<string, (...d: any[]) => unknown> = {
     const e = await shell.openPath(centro.ruta(id));
     if (e) throw new Aviso('No se ha podido abrir. Comprueba que el archivo no se ha movido.');
   },
+  async enPlayer(id: string) { await abrirEnPlayer(centro.ruta(id)).catch(() => { throw new Aviso('No se ha podido abrir Atomic Player. Comprueba que sigue instalado.'); }); },
   ensenar: (id: string) => shell.showItemInFolder(centro.ruta(id)),
   async cambiarCarpeta() {
     const r = await dialog.showOpenDialog(ventana!, { title: 'Carpeta para los archivos recibidos', defaultPath: carpeta(), properties: ['openDirectory', 'createDirectory'] });
